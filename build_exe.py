@@ -1,77 +1,30 @@
-from os import walk
-from os import system
-from os import listdir
-from os import remove
-from os import chmod
-from os.path import dirname
-from os.path import join
+"""Build the exe with cx_Freeze and copy the data files the app opens by relative path.
 
-from stat import S_IWRITE
+The app reads files such as "src/ytb/yt-dlp_options.json" relative to its working
+directory, so they are copied next to the exe under "src/".
+"""
+from glob import glob
+from os import makedirs
+from os.path import dirname, join, realpath
+from shutil import copy2, copytree
+from subprocess import run
+from sys import executable, exit
 
-from time import sleep
+root = dirname(realpath(__file__))
 
-from shutil import rmtree
-from shutil import move
+if run([executable, "setup.py", "build"], cwd=root).returncode != 0:
+    exit("Build failed")
 
-system("python setup.py build")
+builds = glob(join(root, "build", "exe.*"))
+if not builds:
+    exit("No build folder found")
+target = join(root, "build", sorted(builds)[-1].split("\\")[-1].split("/")[-1], "src")
 
-print("Finished building")
+for folder in ("images", "themes", "3rd", "config"):
+    copytree(join(root, "src", folder), join(target, folder), dirs_exist_ok=True)
 
-print("Starting clean-up")
+for file in ("ytb/easylist.txt", "ytb/yt-dlp_options.json", "widgets/easylist_clean.txt"):
+    makedirs(dirname(join(target, file)), exist_ok=True)
+    copy2(join(root, "src", file), join(target, file))
 
-with open('files.txt', 'r', encoding="utf-8") as _:
-    build_list = _.readlines()
-
-build_list = [file.replace("\n", "") for file in build_list]
-
-missing_dir = False
-
-root_dir = dirname(__file__)
-for root, dirs, files in walk(join(root_dir, "build")):
-    for dir_ in dirs:
-        if not missing_dir:
-            missing_dir = join(root, dir_).replace(join(root_dir, "build"), "").split("\\")[1]
-            missing_dir += "\\"
-            print("will try to move lib")
-            for _ in listdir(join(root_dir, "build", "lib")):
-                move(
-                    join(root_dir, "build", "lib", _),
-                    join(root_dir, "build", missing_dir.replace("\\", ""), "src", _),
-                )
-            print("Moved lib")
-
-        if missing_dir not in build_list:
-            build_list.append(missing_dir)
-        if dir_ != missing_dir.replace("\\", ""):
-            dir_2 = join(root, dir_).replace(join(root_dir, "build", missing_dir), "").strip()
-            if dir_2 not in build_list:
-                try:
-                    rmtree(join(root, dir_))
-                except PermissionError:
-                    try:
-                        chmod(join(root, dir_), S_IWRITE)
-                        sleep(1)
-                        remove(join(root, dir_))
-                    except PermissionError:
-                        rmtree(join(root, dir_))
-                print(f"Removed {join(root, dir_)}")
-
-    for file in files:
-        if not missing_dir:
-            missing_dir = join(root, file).replace(join(root_dir, "build"), "").split("\\")[1]
-            missing_dir += "\\"
-        file2 = join(root, file).replace(join(root_dir, "build", missing_dir), "").strip()
-        print(f"file2 {file2}")
-        if file2 not in build_list:
-            try:
-                remove(join(root, file))
-            except PermissionError:
-                try:
-                    chmod(join(root, file), S_IWRITE)
-                    sleep(1)
-                    remove(join(root, file))
-                except PermissionError:
-                    rmtree(join(root, file))
-            print(f"Removed {join(root, file)}")
-
-print("Finished clean-up")
+print("Finished building:", dirname(target))
