@@ -135,3 +135,5 @@ accepted_urls.txt
 # Other dirs
 config/
 data/
+# App log
+youtube_downloader.log*

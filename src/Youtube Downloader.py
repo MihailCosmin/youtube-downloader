@@ -48,6 +48,9 @@ elif splitext(basename(__file__))[1] == '.exe':
     exe = dirname(executable)
 sys.path.append(exe)
 
+from utils.log import setup_logging
+setup_logging()
+
 from ytb.youtube import YoutubeDLP
 
 from utils.thread import Worker

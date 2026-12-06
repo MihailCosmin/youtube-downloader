@@ -1,7 +1,13 @@
 from os.path import join
 from os.path import expanduser
 
+import logging
+
 import yt_dlp
+
+from utils.log import YtdlpLogger
+
+log = logging.getLogger("ytdl.youtube")
 
 class YoutubeDLP():
     """YoutubeDLP
@@ -12,11 +18,12 @@ class YoutubeDLP():
             'outtmpl': join(expanduser("~/OneDrive/Desktop"), '%(title)s-%(id)s.%(ext)s'),
             'quiet': True,
             'noprogress': True,
+            'logger': YtdlpLogger(),
             'no_warnings': True,
             'throttled-rate': '100K'
         }
         self.ydl = yt_dlp.YoutubeDL(self.dl_ops)
-        self.ydl2 = yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True})
+        self.ydl2 = yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'logger': YtdlpLogger()})
         self.progress_callback = None
         self.emit_bool = None
         self.batch_count = 0
@@ -40,13 +47,12 @@ class YoutubeDLP():
         self.emit_bool = True
 
         def my_hook(dictionary):
+            log.debug("progress: %s", {k: dictionary.get(k) for k in ('status', 'filename', 'downloaded_bytes', 'total_bytes', 'total_bytes_estimate')})
             if self.emit_bool:
-                if dictionary['status'] == 'downloading' and self.progress_callback is not None:
+                total = dictionary.get('total_bytes') or dictionary.get('total_bytes_estimate')
+                if dictionary['status'] == 'downloading' and self.progress_callback is not None and total:
                     self.progress_callback.emit(
-                        round(
-                            float(dictionary['downloaded_bytes']) / float(dictionary['total_bytes']) * 100,
-                            1
-                        )
+                        min(round(float(dictionary['downloaded_bytes']) / float(total) * 100, 1), 100)
                     )
             if dictionary['status'] == 'finished':
                 self.emit_bool = False
@@ -58,18 +64,22 @@ class YoutubeDLP():
             }
         )
         self.ydl = yt_dlp.YoutubeDL(self.dl_ops)
+        log.info("download_video %s opts=%s", url, {k: v for k, v in self.dl_ops.items() if k != 'progress_hooks'})
         self.ydl.download([url])
+        log.info("download_video done %s", url)
 
     def download_playlist(self, url, progress_callback=None):
         self.progress_callback = progress_callback
         self.emit_bool = True
 
         def my_hook(d):
+            log.debug("progress: %s", {k: d.get(k) for k in ('status', 'filename', 'downloaded_bytes', 'total_bytes', 'total_bytes_estimate')})
             if self.emit_bool:
-                if d['status'] == 'downloading' and self.progress_callback is not None:
+                total = d.get('total_bytes') or d.get('total_bytes_estimate')
+                if d['status'] == 'downloading' and self.progress_callback is not None and total:
                     self.progress_callback.emit(
                         self.batch_start + round(
-                            float(d['downloaded_bytes']) / float(d['total_bytes']) * 100 / self.batch_count * 0.5,
+                            float(d['downloaded_bytes']) / float(total) * 100 / self.batch_count * 0.5,
                             1
                         )
                     )
@@ -90,7 +100,9 @@ class YoutubeDLP():
         if self.check_if_url_is_playlist(url):
             self.batch_count = self.get_number_of_videos_in_playlist(url)
             self.ydl = yt_dlp.YoutubeDL(self.dl_ops)
+            log.info("download_playlist %s opts=%s", url, {k: v for k, v in self.dl_ops.items() if k != 'progress_hooks'})
             self.ydl.download([url])
+            log.info("download_playlist done %s", url)
 
     def get_number_of_videos_in_playlist(self, url):
         return len(self.ydl2.extract_info(url, download=False).get('entries'))

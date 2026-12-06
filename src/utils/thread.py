@@ -1,3 +1,4 @@
+import logging
 from sys import exc_info
 
 from traceback import print_exc
@@ -78,13 +79,17 @@ class Worker(QRunnable):
         '''
 
         # Retrieve args/kwargs here; and fire processing using them
+        log = logging.getLogger("ytdl.worker")
+        log.info("Worker start: %s args=%s", getattr(self.fn, "__name__", self.fn), self.args)
         try:
             result = self.fn(*self.args, **self.kwargs)
         except:
+            log.exception("Worker failed: %s", getattr(self.fn, "__name__", self.fn))
             print_exc()
             exctype, value = exc_info()[:2]
             self.signals.error.emit((exctype, value, format_exc()))
         else:
             self.signals.result.emit(result)  # Return the result of the processing
         finally:
+            log.info("Worker finished")
             self.signals.finished.emit()  # Done
