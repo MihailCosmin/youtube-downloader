@@ -1,5 +1,5 @@
 PySide6
-yt_dlp
+yt-dlp[default]
 PyInstaller
 cx_Freeze
 pyperclip
