@@ -1,4 +1,6 @@
 from os.path import join
+from os.path import isfile
+from os.path import abspath
 from os.path import expanduser
 
 import logging
@@ -112,6 +114,10 @@ class YoutubeDLP():
         return "list" in url
 
     def update_dl_ops(self, key: str, value: str):
+        if key == "ffmpeg_location" and isinstance(value, str) and not isfile(value) and isfile(join("src", value)):
+            # bundled ffmpeg is stored as "3rd/ffmpeg.exe", relative to the "src" folder
+            value = abspath(join("src", value))
+            log.info("ffmpeg_location resolved to %s", value)
         if key == "download_location":
             key = "outtmpl"
             value = join(expanduser(value), '%(title)s-%(id)s.%(ext)s')
