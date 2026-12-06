@@ -14,7 +14,7 @@ executables = [
 ]
 
 include_files = ["src/images/icons/youtube_downloader.ico"]
-packages = ["ctypes", "imp", "PySide6", "yt_dlp", "cx_Freeze", "PyInstaller", "pyperclip", "regex", "adblockparser"]
+packages = ["ctypes", "PySide6", "yt_dlp", "cx_Freeze", "PyInstaller", "pyperclip", "regex", "adblockparser"]
 excludes = [
     "PyQt5", "PyQt4", "reportlab", "matplotlib", "numba", "scipy", "sqlalchemy", "sqlite3", "soupsieve",
     "llvmlite", "black", "bs4", "jupyter", "tornado", "pygments"
