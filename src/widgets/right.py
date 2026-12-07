@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 from PySide6 import QtWebEngineWidgets
@@ -17,6 +18,9 @@ with open("src/ytb/easylist.txt", "r", encoding="utf-8") as _:
     raw_rules = _.readlines()
     rules = AdblockRules(raw_rules)
 
+log = logging.getLogger("ytdl.browser")
+
+
 class WebEngineUrlRequestInterceptor(QtWebEngineCore.QWebEngineUrlRequestInterceptor):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -32,21 +36,33 @@ class WebEngineUrlRequestInterceptor(QtWebEngineCore.QWebEngineUrlRequestInterce
         elif url == "https://www.youtube.com/":
             self.parent.webview.setUrl(QUrl(url[:-1] + "?theme=" + self.parent.config['theme'][0].lower()))
         elif rules.should_block(url):
-            # print(f"1 - {current_time} - block::::::::::::::::::::::", url)
+            log.debug("blocked (easylist): %s", url)
             info.block(True)
             return
         elif "adformat" in url:
-            # print(f"2 - {current_time} - block::::::::::::::::::::::", url)
+            log.debug("blocked (adformat): %s", url)
             info.block(True)
             return
         elif "ads" in url:
-            # print(f"3 - {current_time} - block::::::::::::::::::::::", url)
+            log.debug("blocked (ads): %s", url)
             info.block(True)
             return
         elif "ad.doubleclick" in url:
-            # print(f"4 - {current_time} - block::::::::::::::::::::::", url)
+            log.debug("blocked (doubleclick): %s", url)
             info.block(True)
             return
+
+class LoggingPage(QWebEnginePage):
+    """QWebEnginePage that writes browser problems to the log file."""
+
+    def javaScriptConsoleMessage(self, level, message, line, source):
+        if level != QWebEnginePage.JavaScriptConsoleMessageLevel.InfoMessageLevel:
+            log.debug("console[%s] %s (%s:%s)", level.name, message[:300], source[-60:], line)
+
+    def certificateError(self, error):
+        log.warning("certificate error: %s %s", error.description(), error.url().toString())
+        return False
+
 
 class RightWidget(QtWidgets.QWidget):
     def __init__(self, parent=None):
@@ -72,9 +88,11 @@ class RightWidget(QtWidgets.QWidget):
         # self.parent.cookie_store.cookieAdded.connect(self.parent.onCookieAdded)  # for cookies
         # self.parent.cookies = []  # for cookies
 
-        self.parent.webpage = QWebEnginePage(self.parent._profile, browser)
+        self.parent.webpage = LoggingPage(self.parent._profile, browser)
         browser.setPage(self.parent.webpage)
 
+        browser.loadFinished.connect(lambda ok: log.info("page loaded ok=%s url=%s", ok, browser.url().toString()[:200]))
+        browser.renderProcessTerminated.connect(lambda status, code: log.error("render process terminated: %s %s", status, code))
         self._adblock()
         self.dark_mode_yt(browser)
 
