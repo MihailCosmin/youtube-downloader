@@ -298,7 +298,7 @@ class YoutubeDownloader(QMainWindow):
                     console=False,
                 )
                 self.worker.signals.progress.connect(self._progress_bar_update)
-                self.worker.signals.finished.connect(self._thread_complete)
+                self._connect_completion(self.worker)
                 self.threadpool.start(self.worker)
             else:
                 self._pass_config()
@@ -314,15 +314,27 @@ class YoutubeDownloader(QMainWindow):
                     console=False
                 )
                 self.worker.signals.progress.connect(self._progress_bar_update)
+                self._connect_completion(self.worker)
 
                 self.threadpool.start(self.worker)
         else:
             self.bubble.setText("Queue is empty")
             self.bubble.show()
 
+    def _connect_completion(self, worker):
+        self._worker_failed = False
+        worker.signals.error.connect(self._thread_error)
+        worker.signals.finished.connect(self._thread_complete)
+
+    def _thread_error(self, error):
+        self._worker_failed = True
+
     def _thread_complete(self):
-        self.progress_bar.setValue(100)
         self.progress_bar.setTextVisible(True)
+        if getattr(self, "_worker_failed", False):
+            self.progress_bar.setFormat("Failed - see youtube_downloader.log")
+            return
+        self.progress_bar.setValue(100)
         self.progress_bar.setFormat("Done")
 
     def _pass_config(self):
@@ -363,6 +375,7 @@ class YoutubeDownloader(QMainWindow):
                 console=False
             )
             self.worker.signals.progress.connect(self._progress_bar_update)
+            self._connect_completion(self.worker)
 
             self.threadpool.start(self.worker)
         else:
@@ -391,7 +404,7 @@ class YoutubeDownloader(QMainWindow):
             )
 
             self.worker.signals.progress.connect(self._progress_bar_update)
-            self.worker.signals.finished.connect(self._thread_complete)
+            self._connect_completion(self.worker)
 
             self.threadpool.start(self.worker)
         else:
