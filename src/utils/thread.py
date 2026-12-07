@@ -33,6 +33,7 @@ class WorkerSignals(QObject):
     result = Signal(object)
     console = Signal(str)
     progress = Signal(int)
+    status = Signal(str, str)  # (item id, status)
 
 class Worker(QRunnable):
     '''
@@ -59,6 +60,7 @@ class Worker(QRunnable):
         console = True if kwargs['console'] is True else False
         progress = True if kwargs['progress'] is True else False
     
+        status = kwargs.pop('status', False) is True
         del kwargs['console']
         del kwargs['progress']
     
@@ -71,6 +73,8 @@ class Worker(QRunnable):
             self.kwargs['progress_callback'] = self.signals.progress
         if console:
             self.kwargs['progress_callback_console'] = self.signals.console
+        if status:
+            self.kwargs['status_callback'] = self.signals.status
 
     @Slot()
     def run(self):

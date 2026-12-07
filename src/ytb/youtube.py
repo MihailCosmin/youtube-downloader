@@ -29,9 +29,6 @@ class YoutubeDLP():
         self.ydl2 = yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'logger': YtdlpLogger()})
         self.progress_callback = None
         self.emit_bool = None
-        self.batch_count = 0
-        self.batch_start = 0
-        self.batch_number = 1
 
     def _set_dl_ops(self, dl_ops):
         for key in dl_ops:
@@ -84,44 +81,27 @@ class YoutubeDLP():
         self.ydl.download([url])
         log.info("download_video done %s", url)
 
-    def download_playlist(self, url, progress_callback=None):
-        self.progress_callback = progress_callback
-        self.emit_bool = True
-
-        def my_hook(d):
-            log.debug("progress: %s", {k: d.get(k) for k in ('status', 'filename', 'downloaded_bytes', 'total_bytes', 'total_bytes_estimate')})
-            if self.emit_bool:
-                total = d.get('total_bytes') or d.get('total_bytes_estimate')
-                if d['status'] == 'downloading' and self.progress_callback is not None and total:
-                    self.progress_callback.emit(
-                        self.batch_start + round(
-                            float(d['downloaded_bytes']) / float(total) * 100 / self.batch_count * 0.5,
-                            1
-                        )
-                    )
-            if d['status'] == 'finished' and self.batch_count != 0:
-                self.batch_start += 100 / self.batch_count * 0.5
-                self.batch_number += 1
-            if d['status'] == 'finished' and self.batch_number % 2 == 0:
-                self.emit_bool = False
-            if d['status'] == 'finished' and self.batch_number % 2 != 0:
-                self.emit_bool = True
-
-        self._set_dl_ops(
-            {
-                'noplaylist': False,
-                'progress_hooks': [my_hook]
-            }
-        )
-        if self.check_if_url_is_playlist(url):
-            self.batch_count = self.get_number_of_videos_in_playlist(url)
-            self.ydl = yt_dlp.YoutubeDL(self._build_ydl_opts())
-            log.info("download_playlist %s opts=%s", url, {k: v for k, v in self.dl_ops.items() if k != 'progress_hooks'})
-            self.ydl.download([url])
-            log.info("download_playlist done %s", url)
-
-    def get_number_of_videos_in_playlist(self, url):
-        return len(self.ydl2.extract_info(url, download=False).get('entries'))
+    def get_playlist_entries(self, url, progress_callback=None):
+        """List the videos of a playlist without downloading: [(video_url, title), ...]."""
+        log.info("get_playlist_entries %s", url)
+        opts = {'quiet': True, 'no_warnings': True, 'extract_flat': 'in_playlist',
+                'noplaylist': False, 'logger': YtdlpLogger()}
+        if "list=RD" in url:
+            # YouTube "Mix" playlists are generated endlessly; take the first 50 videos only
+            opts['playlistend'] = 50
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+        entries = []
+        for entry in (info or {}).get('entries') or []:
+            if not entry:
+                continue
+            video_id = entry.get('id')
+            video_url = entry.get('url') or ''
+            if not video_url.startswith('http'):
+                video_url = f"https://www.youtube.com/watch?v={video_id}"
+            entries.append((video_url, entry.get('title') or video_url))
+        log.info("playlist %r has %d videos", (info or {}).get('title'), len(entries))
+        return entries
 
     def check_if_url_is_playlist(self, url):
         # return self.ydl2.extract_info(url, download=False).get('entries') is not None

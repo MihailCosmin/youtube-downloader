@@ -12,6 +12,7 @@ from os.path import expanduser
 from re import findall
 from re import sub
 
+import logging
 import sys
 from sys import executable
 
@@ -95,6 +96,8 @@ class YoutubeDownloader(QMainWindow):
         self.setContentsMargins(0, 0, 0, 0)
 
         self.queue = []
+        self.queue_status = {}
+        self._failed_items = 0
         self.worker = None
         self.threadpool = QThreadPool()
         self.progress_bar = None
@@ -285,42 +288,42 @@ class YoutubeDownloader(QMainWindow):
     def _download_queue(self, progress_bar=None):
         if self.progress_bar is not None:
             self.progress_bar.hide()
-        if self.queue:
-            if len(self.queue) > 1:
-                self.progress_bar = progress_bar
-                self.progress_bar.show()
-                self.progress_bar.setTextVisible(True)
-                self.progress_bar.setFormat("Download starting...")
-                self.progress_bar.setValue(0)
-
-                self.worker = Worker(
-                    self._download_single_queue,
-                    progress=True,
-                    console=False,
-                )
-                self.worker.signals.progress.connect(self._progress_bar_update)
-                self._connect_completion(self.worker)
-                self.threadpool.start(self.worker)
-            else:
-                self._pass_config()
-                self.progress_bar = progress_bar
-                self.progress_bar.show()
-                self.progress_bar.setTextVisible(True)
-                self.progress_bar.setFormat("Download starting...")
-                self.progress_bar.setValue(0)
-                self.worker = Worker(
-                    self.ydl.download_video,
-                    self.queue[0],
-                    progress=True,
-                    console=False
-                )
-                self.worker.signals.progress.connect(self._progress_bar_update)
-                self._connect_completion(self.worker)
-
-                self.threadpool.start(self.worker)
-        else:
+        pending = [url for url in self.queue if self.queue_status.get(url) != "done"]
+        if not self.queue:
             self.bubble.setText("Queue is empty")
             self.bubble.show()
+        elif not pending:
+            self.bubble.setText("Everything in the queue is already downloaded")
+            self.bubble.show()
+        else:
+            self._pass_config()
+            self.progress_bar = progress_bar
+            self.progress_bar.show()
+            self.progress_bar.setTextVisible(True)
+            self.progress_bar.setFormat("Download starting...")
+            self.progress_bar.setValue(0)
+            self._failed_items = 0
+            for url in pending:
+                self.set_queue_status(url, "waiting")
+
+            self.worker = Worker(
+                self._download_single_queue,
+                pending,
+                progress=True,
+                console=False,
+                status=True,
+            )
+            self.worker.signals.progress.connect(self._progress_bar_update)
+            self.worker.signals.status.connect(self.set_queue_status)
+            self._connect_completion(self.worker)
+            self.threadpool.start(self.worker)
+
+    def set_queue_status(self, url: str, status: str):
+        """Remember the status of a queue item and show it on its button."""
+        self.queue_status[url] = status
+        if status == "failed":
+            self._failed_items += 1
+        self.left_widget.refresh_queue_item(url)
 
     def _connect_completion(self, worker):
         self._worker_failed = False
@@ -336,7 +339,10 @@ class YoutubeDownloader(QMainWindow):
             self.progress_bar.setFormat("Failed - see youtube_downloader.log")
             return
         self.progress_bar.setValue(100)
-        self.progress_bar.setFormat("Done")
+        if self._failed_items:
+            self.progress_bar.setFormat(f"Done, {self._failed_items} failed")
+        else:
+            self.progress_bar.setFormat("Done")
 
     def _pass_config(self):
         self.ydl.apply_preset(self.config.get('preset', (DEFAULT_PRESET, False))[0])
@@ -347,13 +353,30 @@ class YoutubeDownloader(QMainWindow):
                 except ValueError:
                     self.ydl.update_dl_ops(key, value[0])
 
-    def _download_single_queue(self, progress_callback):
-        self._pass_config()
-        total = len(self.queue)
+    def _download_single_queue(self, urls, progress_callback, status_callback):
+        """Download the given queue items one by one, reporting the status of each."""
+        log = logging.getLogger("ytdl.queue")
+        total = len(urls)
         progress_callback.emit(1)
-        for ind, url in enumerate(self.queue, start=1):
-            self.ydl.download_video(url)
-            progress_callback.emit(round(ind / total * 100, 0))
+
+        class ItemProgress:
+            """Maps the percent of the current item to the percent of the whole queue."""
+            def __init__(self, index):
+                self.index = index
+
+            def emit(self, value):
+                progress_callback.emit(int(((self.index - 1) * 100 + value) / total))
+
+        for ind, url in enumerate(urls, start=1):
+            status_callback.emit(url, "downloading")
+            try:
+                self.ydl.download_video(url, ItemProgress(ind))
+            except Exception:
+                log.exception("queue item failed: %s", url)
+                status_callback.emit(url, "failed")
+            else:
+                status_callback.emit(url, "done")
+            progress_callback.emit(int(ind / total * 100))
         progress_callback.emit(100)
 
     def _download_single_video(self, progress_bar=None):
@@ -385,6 +408,7 @@ class YoutubeDownloader(QMainWindow):
             self.bubble.show()
 
     def _download_playlist(self, progress_bar=None):
+        """Read the playlist of the current page and add its videos to the download queue."""
         if self.progress_bar is not None:
             self.progress_bar.hide()
         url = self._get_current_url()
@@ -392,26 +416,36 @@ class YoutubeDownloader(QMainWindow):
             self.bubble.setText("URL is not a YouTube playlist")
             self.bubble.show()
         elif self.ydl.check_if_url_is_playlist(url):
-            self._pass_config()
             self.progress_bar = progress_bar
             self.progress_bar.show()
             self.progress_bar.setTextVisible(True)
-            self.progress_bar.setFormat("Download starting...")
+            self.progress_bar.setFormat("Reading playlist...")
             self.progress_bar.setValue(0)
-            self.worker = Worker(
-                self.ydl.download_playlist,
+            self._worker_failed = False
+            self.playlist_worker = Worker(
+                self.ydl.get_playlist_entries,
                 url,
-                progress=True,
-                console=False
+                progress=False,
+                console=False,
             )
-
-            self.worker.signals.progress.connect(self._progress_bar_update)
-            self._connect_completion(self.worker)
-
-            self.threadpool.start(self.worker)
+            self.playlist_worker.signals.result.connect(self._playlist_loaded)
+            self.playlist_worker.signals.error.connect(self._playlist_failed)
+            self.threadpool.start(self.playlist_worker)
         else:
             self.bubble.setText("URL is not a playlist")
             self.bubble.show()
+
+    def _playlist_loaded(self, entries):
+        added = self.left_widget.add_entries_to_queue(entries)
+        self.progress_bar.setTextVisible(True)
+        self.progress_bar.setValue(100)
+        self.progress_bar.setFormat(f"{added} added to the queue")
+        self.bubble.setText(f"{added} of {len(entries)} playlist videos added to the queue")
+        self.bubble.show()
+
+    def _playlist_failed(self, error):
+        self.progress_bar.setTextVisible(True)
+        self.progress_bar.setFormat("Failed - see youtube_downloader.log")
 
     def _get_current_url(self):
         return self.webview.url().toString().strip()

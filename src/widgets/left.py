@@ -116,7 +116,36 @@ class LeftWidget(QWidget):
             elif "http" in paste and "youtube" in paste:
                 self._add_current_url_to_queue(paste)
 
-    def _add_current_url_to_queue(self, url: str = None):
+    STATUS_TEXT = {
+        "waiting": "[waiting]",
+        "downloading": "[downloading]",
+        "done": "[done]",
+        "failed": "[failed]",
+    }
+
+    def add_entries_to_queue(self, entries) -> int:
+        """Add (url, title) pairs, skipping urls that are already queued. Returns how many were added."""
+        added = 0
+        for url, title in entries:
+            if url not in self.parent.queue:
+                self._add_current_url_to_queue(url, title)
+                added += 1
+        return added
+
+    def refresh_queue_item(self, url: str):
+        for i in range(self.checklists_layout.count()):
+            button = self.checklists_layout.itemAt(i).widget()
+            if button is not None and button.property("url") == url:
+                self._set_button_text(button)
+                return
+
+    def _set_button_text(self, button):
+        url = button.property("url")
+        status = self.parent.queue_status.get(url)
+        prefix = f"{self.STATUS_TEXT[status]} " if status in self.STATUS_TEXT else ""
+        button.setText(prefix + (button.property("title") or url))
+
+    def _add_current_url_to_queue(self, url: str = None, title: str = None):
         if url in (None, False) and self.parent._get_current_url() is not None and \
                 self.parent._get_current_url() not in self.parent.queue and \
                 self.parent._get_current_url() != "about:blank" and \
@@ -126,7 +155,11 @@ class LeftWidget(QWidget):
         elif url in (None, False):
             return
         self.parent.queue.append(url)
-        button = QtWidgets.QPushButton(url)
+        button = QtWidgets.QPushButton()
+        button.setProperty("url", url)
+        button.setProperty("title", title)
+        button.setToolTip(url)
+        self._set_button_text(button)
         button.setLayoutDirection(QtCore.Qt.LeftToRight)
 
         button.setStyleSheet("QPushButton {background-color: transparent;}")
@@ -166,9 +199,11 @@ class LeftWidget(QWidget):
         if action == remove_action:
             self.remove_checklist_button(self.sender())
         elif action == copy_action:
-            clipboard_copy(self.sender().text())
+            clipboard_copy(self.sender().property("url"))
 
     def remove_checklist_button(self, button):
         self.checklists_layout.removeWidget(button)
-        self.parent.queue.remove(button.text())
+        url = button.property("url")
+        self.parent.queue.remove(url)
+        self.parent.queue_status.pop(url, None)
         button.deleteLater()
