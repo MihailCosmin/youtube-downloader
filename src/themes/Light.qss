@@ -331,3 +331,8 @@ QListWidget#preset_list::item:selected {
 	background-color: rgb(210, 216, 228);
 	color: black;
 }
+
+#settings_widget1_3 QPushButton:checked {
+	background-color: rgb(210, 216, 228);
+	color: black;
+}

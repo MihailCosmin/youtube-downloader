@@ -280,3 +280,8 @@ QListWidget#preset_list::item:selected {
 	background-color: rgb(60, 66, 78);
 	color: white;
 }
+
+#settings_widget1_3 QPushButton:checked {
+	background-color: rgb(60, 66, 78);
+	color: white;
+}

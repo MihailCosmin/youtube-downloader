@@ -139,8 +139,7 @@ class SettingsWidget(QtWidgets.QWidget):
         scroll_area.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
         scroll_area.setMaximumWidth(self.parent.right_width * 0.333)
         scroll_area.setMinimumWidth(self.parent.right_width * 0.39)
-        scroll_area.setMinimumHeight(self.parent.height * 0.9)
-        scroll_area.setMaximumHeight(self.parent.height * 0.9)
+        scroll_area.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Expanding)
         return scroll_area
 
     # ------------------------------------------------------------------ basic
@@ -151,28 +150,47 @@ class SettingsWidget(QtWidgets.QWidget):
             self.current_preset = DEFAULT_PRESET
         self._syncing_preset = False
 
-        self.settings_layout1.addWidget(self.settings_widget1_3)
-        self.settings_widget1_3.setMaximumHeight(self.parent.height * 0.3)
+        # the Basic panel takes all the height left under Appearance and Download
+        self.settings_layout1.addWidget(self.settings_widget1_3, 1)
+        self.settings_widget1_3.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Expanding)
 
         self.basic_label = QtWidgets.QLabel("Download as")
-        self.basic_combo = QtWidgets.QComboBox()
-        self.basic_combo.setObjectName("basic_type_combo")
-        self.basic_combo.addItems(["Video", "Audio"])
-        self.basic_combo.setCurrentText(preset_type(self.current_preset))
-        self.basic_combo.currentTextChanged.connect(self._basic_type_changed)
+        self.basic_video_button = QtWidgets.QPushButton("Video")
+        self.basic_audio_button = QtWidgets.QPushButton("Audio")
+        for button in (self.basic_video_button, self.basic_audio_button):
+            button.setCheckable(True)
+            button.setMinimumHeight(30)
+            button.setCursor(QtCore.Qt.PointingHandCursor)
+        self.basic_group = QtWidgets.QButtonGroup(self)
+        self.basic_group.setExclusive(True)
+        self.basic_group.addButton(self.basic_video_button)
+        self.basic_group.addButton(self.basic_audio_button)
+        self.basic_video_button.clicked.connect(lambda: self._basic_type_changed("Video"))
+        self.basic_audio_button.clicked.connect(lambda: self._basic_type_changed("Audio"))
 
         self.basic_hint = QtWidgets.QLabel("")
         self.basic_hint.setWordWrap(True)
+        self.basic_hint.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.MinimumExpanding)
+        self.basic_note = QtWidgets.QLabel("More formats and qualities are in the Advanced presets.")
+        self.basic_note.setWordWrap(True)
+        self.basic_note.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.MinimumExpanding)
+
+        self.settings_layout1_3.setColumnStretch(0, 1)
+        self.settings_layout1_3.setColumnStretch(1, 1)
+        self.settings_layout1_3.setVerticalSpacing(10)
+        self.settings_layout1_3.addWidget(self.basic_label, 2, 0, 1, 2, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        self.settings_layout1_3.addWidget(self.basic_video_button, 3, 0)
+        self.settings_layout1_3.addWidget(self.basic_audio_button, 3, 1)
+        self.settings_layout1_3.addWidget(self.basic_hint, 4, 0, 1, 2, QtCore.Qt.AlignTop)
+        self.settings_layout1_3.addWidget(self.basic_note, 5, 0, 1, 2, QtCore.Qt.AlignTop)
+        self.settings_layout1_3.setRowStretch(6, 1)
         self._update_basic_hint()
 
-        self.settings_layout1_3.addWidget(self.basic_label, 2, 0, 1, 1, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
-        self.settings_layout1_3.addWidget(self.basic_combo, 2, 1, 1, 1, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
-        self.settings_layout1_3.addWidget(self.basic_hint, 3, 0, 1, 10, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
-        self.settings_layout1_3.setAlignment(QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
-        self.settings_layout1.addStretch(1)
-
     def _update_basic_hint(self):
-        self.basic_hint.setText(f"Current preset: {self.current_preset}")
+        kind, _, name = self.current_preset.partition(": ")
+        self.basic_hint.setText(f"Current: {name}")
+        self.basic_video_button.setChecked(kind == "Video")
+        self.basic_audio_button.setChecked(kind == "Audio")
 
     def _basic_type_changed(self, kind: str):
         if self._syncing_preset or preset_type(self.current_preset) == kind:
@@ -188,7 +206,6 @@ class SettingsWidget(QtWidgets.QWidget):
             self.current_preset = preset_id
             if persist:
                 self.parent.update_config("preset", preset_id, False)
-            self.basic_combo.setCurrentText(preset_type(preset_id))
             for i in range(self.preset_list.count()):
                 if self.preset_list.item(i).data(QtCore.Qt.UserRole) == preset_id:
                     self.preset_list.setCurrentRow(i)
