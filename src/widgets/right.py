@@ -1,15 +1,17 @@
 import logging
-from datetime import datetime
+from urllib.parse import urlsplit, urlunsplit
 
 from PySide6 import QtWebEngineWidgets
 from PySide6 import QtWebEngineCore
 
 from PySide6.QtCore import QUrl
+from PySide6.QtCore import Signal
 
 from PySide6 import QtWidgets
 from PySide6.QtCore import QByteArray
 
 from PySide6.QtWebEngineCore import QWebEngineHttpRequest
+from PySide6.QtWebEngineCore import QWebEngineUrlRequestInfo
 from PySide6.QtWebEngineCore import QWebEnginePage
 
 from adblockparser import AdblockRules
@@ -22,20 +24,47 @@ log = logging.getLogger("ytdl.browser")
 
 
 class WebEngineUrlRequestInterceptor(QtWebEngineCore.QWebEngineUrlRequestInterceptor):
+    open_url = Signal(str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.parent = parent
+        self.open_url.connect(lambda url: self.parent.webview.setUrl(QUrl(url)))
+
+    @staticmethod
+    def theme_redirect(is_main_frame: bool, url: str, theme: str):
+        """URL to redirect to so the page opens with the app theme, or None.
+
+        Only top-level page navigations are redirected. YouTube's own API calls
+        (for example /youtubei/v1/get_watch?...) must never be touched: turning
+        them into a page navigation makes the browser show a 405 error.
+        """
+        if not is_main_frame:
+            return None
+        parts = urlsplit(url)
+        if parts.netloc not in ("www.youtube.com", "youtube.com"):
+            return None
+        if f"theme={theme}" in parts.query:
+            return None
+        if parts.path == "/watch":
+            return urlunsplit(parts._replace(query=f"theme={theme}&{parts.query}"))
+        if parts.path in ("", "/") and not parts.query:
+            return urlunsplit(parts._replace(query=f"theme={theme}"))
+        return None
 
     def interceptRequest(self, info):
         url = info.requestUrl().toString()
-        current_time = datetime.now().strftime("%H:%M:%S")
-        if "watch?" in url and f"theme={self.parent.config['theme'][0].lower()}" not in url and "reel" not in url:
-            url = url.replace("?", f"?theme={self.parent.config['theme'][0].lower()}&")
-            self.parent.webview.setUrl(QUrl(url))
-            # TODO: Check how to apply theme to other pages: shorts, home, playlists?? etc
-        elif url == "https://www.youtube.com/":
-            self.parent.webview.setUrl(QUrl(url[:-1] + "?theme=" + self.parent.config['theme'][0].lower()))
-        elif rules.should_block(url):
+        theme = self.parent.config['theme'][0].lower()
+        is_page = info.resourceType() in (
+            QWebEngineUrlRequestInfo.ResourceTypeMainFrame,
+            QWebEngineUrlRequestInfo.ResourceTypeNavigationPreloadMainFrame,
+        )
+        redirect = self.theme_redirect(is_page, url, theme)
+        if redirect:
+            log.debug("theme redirect: %s -> %s", url, redirect)
+            self.open_url.emit(redirect)  # queued to the GUI thread
+            return
+        if rules.should_block(url):
             log.debug("blocked (easylist): %s", url)
             info.block(True)
             return
