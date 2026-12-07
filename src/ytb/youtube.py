@@ -44,6 +44,19 @@ class YoutubeDLP():
             except TypeError:
                 self.dl_ops[key] = dl_ops[key]
 
+    def _build_ydl_opts(self):
+        """Translate CLI-style options the Python API ignores (extractaudio, audioformat,
+        audioquality) into yt-dlp postprocessors."""
+        opts = {k: v for k, v in self.dl_ops.items() if k not in ('extractaudio', 'audioformat', 'audioquality')}
+        if str(self.dl_ops.get('extractaudio', '')).lower() in ('true', '1'):
+            opts.setdefault('format', 'bestaudio/best')
+            pp = {'key': 'FFmpegExtractAudio', 'preferredcodec': str(self.dl_ops.get('audioformat', 'best'))}
+            quality = self.dl_ops.get('audioquality')
+            if quality is not None and str(quality) != '':
+                pp['preferredquality'] = str(quality)
+            opts['postprocessors'] = list(opts.get('postprocessors', [])) + [pp]
+        return opts
+
     def download_video(self, url, progress_callback=None):
         self.progress_callback = progress_callback
         self.emit_bool = True
@@ -65,7 +78,7 @@ class YoutubeDLP():
                 'progress_hooks': [my_hook]
             }
         )
-        self.ydl = yt_dlp.YoutubeDL(self.dl_ops)
+        self.ydl = yt_dlp.YoutubeDL(self._build_ydl_opts())
         log.info("download_video %s opts=%s", url, {k: v for k, v in self.dl_ops.items() if k != 'progress_hooks'})
         self.ydl.download([url])
         log.info("download_video done %s", url)
@@ -101,7 +114,7 @@ class YoutubeDLP():
         )
         if self.check_if_url_is_playlist(url):
             self.batch_count = self.get_number_of_videos_in_playlist(url)
-            self.ydl = yt_dlp.YoutubeDL(self.dl_ops)
+            self.ydl = yt_dlp.YoutubeDL(self._build_ydl_opts())
             log.info("download_playlist %s opts=%s", url, {k: v for k, v in self.dl_ops.items() if k != 'progress_hooks'})
             self.ydl.download([url])
             log.info("download_playlist done %s", url)
