@@ -52,6 +52,7 @@ from utils.log import setup_logging
 setup_logging()
 
 from ytb.youtube import YoutubeDLP
+from ytb.presets import DEFAULT_PRESET
 
 from utils.thread import Worker
 from utils.format import format_loading_bar
@@ -338,6 +339,7 @@ class YoutubeDownloader(QMainWindow):
         self.progress_bar.setFormat("Done")
 
     def _pass_config(self):
+        self.ydl.apply_preset(self.config.get('preset', (DEFAULT_PRESET, False))[0])
         for key, value in self.config.items():
             if value[1]:
                 try:

@@ -270,3 +270,13 @@ QScrollBar::up-arrow:hover {
 QScrollBar::down-arrow:hover {
 	background-color: red;
 }
+QListWidget#preset_list {
+	background-color: rgb(40, 44, 52);
+	border: 1px solid rgb(44, 49, 58);
+	color: white;
+}
+
+QListWidget#preset_list::item:selected {
+	background-color: rgb(60, 66, 78);
+	color: white;
+}

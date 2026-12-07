@@ -4,6 +4,7 @@ from PySide6 import QtWidgets
 from PySide6 import QtCore
 
 from utils.common import clean_path
+from ytb.presets import PRESETS, FLAT, DEFAULT_PRESET, DEFAULT_VIDEO, DEFAULT_AUDIO, preset_type
 
 
 class SettingsWidget(QtWidgets.QWidget):
@@ -46,7 +47,7 @@ class SettingsWidget(QtWidgets.QWidget):
         self.download_label = QtWidgets.QLabel("Download")
         self.settings_widget1_2 = QtWidgets.QWidget()
         self.settings_layout1_2 = QtWidgets.QGridLayout(self.settings_widget1_2)
-        self.ydl_options_basic = QtWidgets.QLabel("yt-dlp settings (Basic)")
+        self.ydl_options_basic = QtWidgets.QLabel("Basic")
         self.settings_widget1_3 = QtWidgets.QWidget()
         self.settings_widget1_3.setObjectName("settings_widget1_3")
 
@@ -127,103 +128,134 @@ class SettingsWidget(QtWidgets.QWidget):
         self.settings_layout1_2.addWidget(self.download_location, 2, 2, 1, 6, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
         self.settings_layout1_2.addWidget(self.download_location_button, 2, 8, 1, 2, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
 
-        self.settings_widget1_3.setMaximumWidth(self.parent.right_width * 0.39)
+        self._init_basic()
 
-        self.scroll_area = QtWidgets.QScrollArea()
-        self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setWidget(self.settings_widget1_3)
-        self.scroll_area.setFrameShape(QtWidgets.QFrame.NoFrame)
-        self.scroll_area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.scroll_area.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+    def _make_scroll(self, widget):
+        scroll_area = QtWidgets.QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setWidget(widget)
+        scroll_area.setFrameShape(QtWidgets.QFrame.NoFrame)
+        scroll_area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        scroll_area.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        scroll_area.setMaximumWidth(self.parent.right_width * 0.333)
+        scroll_area.setMinimumWidth(self.parent.right_width * 0.39)
+        scroll_area.setMinimumHeight(self.parent.height * 0.9)
+        scroll_area.setMaximumHeight(self.parent.height * 0.9)
+        return scroll_area
 
-        self.scroll_area.setMaximumWidth(self.parent.right_width * 0.333)
-        self.scroll_area.setMinimumWidth(self.parent.right_width * 0.39)
+    # ------------------------------------------------------------------ basic
+    def _init_basic(self):
+        """Basic: choose Video or Audio."""
+        self.current_preset = self.parent.config.get("preset", (DEFAULT_PRESET, False))[0]
+        if self.current_preset not in FLAT:
+            self.current_preset = DEFAULT_PRESET
+        self._syncing_preset = False
 
-        self.scroll_area.setMinimumHeight(self.parent.height * 0.9)
-        self.scroll_area.setMaximumHeight(self.parent.height * 0.9)
+        self.settings_layout1.addWidget(self.settings_widget1_3)
+        self.settings_widget1_3.setMaximumHeight(self.parent.height * 0.3)
 
-        self.settings_layout1.addWidget(self.scroll_area)
+        self.basic_label = QtWidgets.QLabel("Download as")
+        self.basic_combo = QtWidgets.QComboBox()
+        self.basic_combo.setObjectName("basic_type_combo")
+        self.basic_combo.addItems(["Video", "Audio"])
+        self.basic_combo.setCurrentText(preset_type(self.current_preset))
+        self.basic_combo.currentTextChanged.connect(self._basic_type_changed)
 
-        with open("src/ytb/yt-dlp_options.json", "r", encoding="utf-8") as _:
-            options = load(_)
+        self.basic_hint = QtWidgets.QLabel("")
+        self.basic_hint.setWordWrap(True)
+        self._update_basic_hint()
 
-        self.search_bar = QtWidgets.QLineEdit()
-        self.search_bar.setMinimumWidth(self.settings_widget1_3.width() * 0.55)
-        self.search_bar.setPlaceholderText("Filter settings...")
+        self.settings_layout1_3.addWidget(self.basic_label, 2, 0, 1, 1, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        self.settings_layout1_3.addWidget(self.basic_combo, 2, 1, 1, 1, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        self.settings_layout1_3.addWidget(self.basic_hint, 3, 0, 1, 10, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        self.settings_layout1_3.setAlignment(QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        self.settings_layout1.addStretch(1)
 
-        self.search_bar.textChanged.connect(lambda: self._filter_settings(self.settings_layout1_3, self.ydl_options_basic, self.search_bar))
-        self.settings_layout1_3.addWidget(self.search_bar, 0, 2, 1, 8, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+    def _update_basic_hint(self):
+        self.basic_hint.setText(f"Current preset: {self.current_preset}")
 
-        for index, (key, value) in enumerate(sorted(options.items(), key=lambda x: x[0])):
-            if value["bae"] == "basic" and value["bae"] != "False":  # basic options
-                self._create_setting(key, value, index, self.settings_widget1_3, self.settings_layout1_3)
+    def _basic_type_changed(self, kind: str):
+        if self._syncing_preset or preset_type(self.current_preset) == kind:
+            return
+        self._set_preset(DEFAULT_AUDIO if kind == "Audio" else DEFAULT_VIDEO)
 
-        self.settings_layout1_3.addItem(QtWidgets.QSpacerItem(20, 40, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding))
+    def _set_preset(self, preset_id: str, persist: bool = True):
+        """Single place that changes the preset and keeps Basic and Advanced in sync."""
+        if preset_id not in FLAT:
+            return
+        self._syncing_preset = True
+        try:
+            self.current_preset = preset_id
+            if persist:
+                self.parent.update_config("preset", preset_id, False)
+            self.basic_combo.setCurrentText(preset_type(preset_id))
+            for i in range(self.preset_list.count()):
+                if self.preset_list.item(i).data(QtCore.Qt.UserRole) == preset_id:
+                    self.preset_list.setCurrentRow(i)
+                    break
+            self.preset_detail.setText(self._describe_preset(preset_id))
+            self._update_basic_hint()
+        finally:
+            self._syncing_preset = False
 
+    # --------------------------------------------------------------- advanced
     def _settings_widget2(self):
-        self.youtube_dl_label1 = QtWidgets.QLabel("yt-dlp Options (Advanced)")
+        """Advanced: many file presets for video and audio."""
+        self.youtube_dl_label1 = QtWidgets.QLabel("Advanced - file presets")
         self.settings_widget2_1 = QtWidgets.QWidget()
         self.settings_widget2_1.setObjectName("settings_widget2_1")
-
         self.settings_widget2_1.setMaximumWidth(self.parent.right_width * 0.39)
 
-        self.scroll_area = QtWidgets.QScrollArea()
-        self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setWidget(self.settings_widget2_1)
-        self.scroll_area.setFrameShape(QtWidgets.QFrame.NoFrame)
-        self.scroll_area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.scroll_area.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
+        layout = QtWidgets.QVBoxLayout(self.settings_widget2_1)
+        layout.setAlignment(QtCore.Qt.AlignTop)
+        layout.addWidget(self.youtube_dl_label1, 0, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        layout.addWidget(self.line4)
 
-        self.scroll_area.setMaximumWidth(self.parent.right_width * 0.333)
-        self.scroll_area.setMinimumWidth(self.parent.right_width * 0.39)
+        self.preset_list = QtWidgets.QListWidget()
+        self.preset_list.setObjectName("preset_list")
+        for group, items in PRESETS.items():
+            header = QtWidgets.QListWidgetItem(group)
+            header.setFlags(QtCore.Qt.NoItemFlags)
+            font = header.font()
+            font.setBold(True)
+            header.setFont(font)
+            self.preset_list.addItem(header)
+            for name in items:
+                item = QtWidgets.QListWidgetItem("    " + name)
+                item.setData(QtCore.Qt.UserRole, f"{group}: {name}")
+                self.preset_list.addItem(item)
+        self.preset_list.currentItemChanged.connect(self._preset_item_changed)
+        layout.addWidget(self.preset_list, 1)
 
-        self.scroll_area.setMinimumHeight(self.parent.height * 0.9)
-        self.scroll_area.setMaximumHeight(self.parent.height * 0.9)
+        self.preset_detail = QtWidgets.QLabel("")
+        self.preset_detail.setWordWrap(True)
+        self.preset_detail.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        layout.addWidget(self.preset_detail)
 
-        self.settings_layout2_1 = QtWidgets.QGridLayout(self.settings_widget2_1)
-        self.settings_layout2.addWidget(self.scroll_area)
+        self.settings_layout2.addWidget(self._make_scroll(self.settings_widget2_1))
+        self._set_preset(self.current_preset, persist=False)
 
-        self.settings_layout2_1.addWidget(self.youtube_dl_label1, 0, 0, 1, 2, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
-        self.settings_layout2_1.addWidget(self.line4, 1, 0, 1, 10)
+    def _preset_item_changed(self, item, _previous=None):
+        if item is None or self._syncing_preset:
+            return
+        preset_id = item.data(QtCore.Qt.UserRole)
+        if preset_id:
+            self._set_preset(preset_id)
 
-        with open("src/ytb/yt-dlp_options.json", "r", encoding="utf-8") as _:
-            options = load(_)
+    @staticmethod
+    def _describe_preset(preset_id: str) -> str:
+        return "yt-dlp options: " + ", ".join(f"{k} = {v}" for k, v in FLAT[preset_id].items())
 
-        self.search_bar2 = QtWidgets.QLineEdit()
-        self.search_bar2.setMinimumWidth(self.settings_widget2_1.width() * 0.55)
-        self.search_bar2.setPlaceholderText("Filter settings...")
-
-        self.search_bar2.textChanged.connect(lambda: self._filter_settings(self.settings_layout2_1, self.youtube_dl_label1, self.search_bar2))
-        self.settings_layout2_1.addWidget(self.search_bar2, 0, 2, 1, 8, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
-
-        for index, (key, value) in enumerate(sorted(options.items(), key=lambda x: x[0])):
-            if value["bae"] == "advanced" and value["add"] != "False":  # advanced options
-                self._create_setting(key, value, index, self.settings_widget2_1, self.settings_layout2_1)
-
-        self.settings_layout2_1.addItem(QtWidgets.QSpacerItem(20, 40, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding))
-
+    # ----------------------------------------------------------------- expert
     def _settings_widget3(self):
-        self.youtube_dl_label = QtWidgets.QLabel("yt-dlp Options (Expert)")
+        """Expert: every yt-dlp option, one search bar."""
+        self.youtube_dl_label = QtWidgets.QLabel("Expert - all yt-dlp options")
         self.settings_widget3_1 = QtWidgets.QWidget()
         self.settings_widget3_1.setObjectName("settings_widget3_1")
-
         self.settings_widget3_1.setMaximumWidth(self.parent.right_width * 0.39)
 
-        self.scroll_area = QtWidgets.QScrollArea()
-        self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setWidget(self.settings_widget3_1)
-        self.scroll_area.setFrameShape(QtWidgets.QFrame.NoFrame)
-        self.scroll_area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.scroll_area.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
-
-        self.scroll_area.setMaximumWidth(self.parent.right_width * 0.333)
-        self.scroll_area.setMinimumWidth(self.parent.right_width * 0.39)
-
-        self.scroll_area.setMinimumHeight(self.parent.height * 0.9)
-        self.scroll_area.setMaximumHeight(self.parent.height * 0.9)
-
         self.settings_layout3_1 = QtWidgets.QGridLayout(self.settings_widget3_1)
-        self.settings_layout3.addWidget(self.scroll_area)
+        self.settings_layout3.addWidget(self._make_scroll(self.settings_widget3_1))
         self.settings_layout3_1.addWidget(self.youtube_dl_label, 0, 0, 1, 2, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
         self.settings_layout3_1.addWidget(self.line5, 1, 0, 1, 10)
 
@@ -233,12 +265,11 @@ class SettingsWidget(QtWidgets.QWidget):
         self.search_bar3 = QtWidgets.QLineEdit()
         self.search_bar3.setMinimumWidth(self.settings_widget3_1.width() * 0.55)
         self.search_bar3.setPlaceholderText("Filter settings...")
-
         self.search_bar3.textChanged.connect(lambda: self._filter_settings(self.settings_layout3_1, self.youtube_dl_label, self.search_bar3))
         self.settings_layout3_1.addWidget(self.search_bar3, 0, 2, 1, 8, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
 
         for index, (key, value) in enumerate(sorted(options.items(), key=lambda x: x[0])):
-            if value["bae"] == "expert" and value["add"] != "False":  # expert options
+            if value["add"] != "False":
                 self._create_setting(key, value, index, self.settings_widget3_1, self.settings_layout3_1)
 
         self.settings_layout3_1.addItem(QtWidgets.QSpacerItem(20, 40, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding))

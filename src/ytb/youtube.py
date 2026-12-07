@@ -8,6 +8,7 @@ import logging
 import yt_dlp
 
 from utils.log import YtdlpLogger
+from ytb.presets import FLAT, PRESET_KEYS, DEFAULT_PRESET
 
 log = logging.getLogger("ytdl.youtube")
 
@@ -125,6 +126,15 @@ class YoutubeDLP():
     def check_if_url_is_playlist(self, url):
         # return self.ydl2.extract_info(url, download=False).get('entries') is not None
         return "list" in url
+
+    def apply_preset(self, preset_id: str):
+        """Set the options of a download preset (see ytb/presets.py)."""
+        for key in PRESET_KEYS:
+            self.dl_ops.pop(key, None)
+        opts = FLAT.get(preset_id) or FLAT[DEFAULT_PRESET]
+        for key, value in opts.items():
+            self.dl_ops[key] = value
+        log.info("preset %s -> %s", preset_id, opts)
 
     def update_dl_ops(self, key: str, value: str):
         if key == "ffmpeg_location" and isinstance(value, str) and not isfile(value) and isfile(join("src", value)):
