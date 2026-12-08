@@ -104,19 +104,19 @@
     {
       "id": "youtube-downloader-UI6",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "UI redesign",
       "model": "sonnet",
       "effort": "medium",
       "short": "Theme: QSS template with tokens, accent and icon tint in memory (no file rewrites)",
-      "details": "See docs/ui-redesign.md, 'Layout and theme'. One QSS template with tokens ({bg}, {surface}, {text}, {muted}, {accent}) rendered in memory for Dark and Light; change_accent no longer writes src/themes/*.qss or src/images/icons/*_hover.svg (it breaks the frozen exe); icons tinted in memory (QSvgRenderer -> QPixmap -> QIcon). Context menus and the queue delegate use the same palette (remove the inline QMenu stylesheets in left.py). Remove the red left_widget background in Dark.qss. Check both themes with every accent.",
+      "details": "See docs/ui-redesign.md, 'Layout and theme'. One QSS template with tokens ({bg}, {surface}, {text}, {muted}, {accent}) rendered in memory for Dark and Light; change_accent no longer writes src/themes/*.qss or src/images/icons/*_hover.svg (it breaks the frozen exe); icons tinted in memory (QSvgRenderer -> QPixmap -> QIcon). Context menus and the queue delegate use the same palette (remove the inline QMenu stylesheets in left.py). Remove the red left_widget background in Dark.qss. Check both themes with every accent. Done 08.12.2026: src/themes/template.qss (tokens) + src/themes/theme.py (Palette DARK/LIGHT, render_qss, menu_qss, tint_pixmap/tinted_icon, IconTheme with accent on hover); Dark.qss, Light.qss and all *_hover/*_light svgs removed; change_accent/change_theme only render in memory (no file writes); queue delegate (RowColors) and the QMenu use the same palette; tests/test_theme.py (both themes x 7 accents, parse check, no files written, icon tint and hover); 131 tests pass; offscreen screenshots of both themes checked. The red left_widget background was already gone. Not checked: real on-screen run with the YouTube page (no display in this session).",
       "touches": [
         "src/themes/*",
         "src/Youtube Downloader.py",
         "src/widgets/*",
         "src/images/icons/*"
       ],
-      "done": null
+      "done": "2026-12-08T11:18:01"
     },
     {
       "id": "youtube-downloader-UI7",

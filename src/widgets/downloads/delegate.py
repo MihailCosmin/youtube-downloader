@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QToolTip
 
 from downloads.progress import CANCELLED, DONE, DOWNLOADING, FAILED, PAUSED, PROCESSING
 from downloads.queue import ITEM_ROLE
+from themes.theme import accent_color, palette_for, qcolor
 from widgets.downloads.rows import (CANCEL, MOVE_UP, OPEN_FOLDER, PAUSE, REMOVE, RESUME, RETRY,
                                     action_label, bar_percent, hover_actions, is_running, row_text)
 
@@ -56,14 +57,17 @@ class RowColors:
 
     @classmethod
     def for_theme(cls, dark: bool, accent: str) -> "RowColors":
-        acc = _color(accent)
+        acc = qcolor(accent_color(accent))
+        pal = palette_for("dark" if dark else "light")
+        text = qcolor(pal.text)
+        ink = 255 if dark else 0
         if dark:
-            return cls(QColor("#ffffff"), QColor("#9aa0aa"), acc, QColor(255, 255, 255, 14),
-                       QColor(255, 255, 255, 36), _alpha(acc, 70), QColor(70, 75, 86), QColor(52, 57, 66),
-                       QColor("#3fb950"), QColor("#f85149"), QColor("#d29922"))
-        return cls(QColor("#000000"), QColor("#5f6368"), acc, QColor(0, 0, 0, 12),
-                   QColor(0, 0, 0, 30), _alpha(acc, 55), QColor(214, 218, 224), QColor(226, 229, 234),
-                   QColor("#1a7f37"), QColor("#cf222e"), QColor("#9a6700"))
+            status = (QColor("#3fb950"), QColor("#f85149"), QColor("#d29922"))
+        else:
+            status = (QColor("#1a7f37"), QColor("#cf222e"), QColor("#9a6700"))
+        return cls(text, qcolor(pal.muted), acc, QColor(ink, ink, ink, 14 if dark else 12),
+                   QColor(ink, ink, ink, 36 if dark else 30), _alpha(acc, 70 if dark else 55),
+                   qcolor(pal.border), qcolor(pal.control_hover), *status)
 
 
 def small_font(font: QFont) -> QFont:

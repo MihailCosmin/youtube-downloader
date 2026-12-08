@@ -1,3 +1,26 @@
+-------------------- 08.12.2026 11:17 start -----------------------------
+UI5 is finished and pushed to `main` as `ee18521`. All 114 pytest tests pass, 15 of them new in `tests/test_layout.py`. I also ran the real window offscreen (resize, drag, hide/show, settings, back, close). I haven't looked at it on a real screen.
+
+- **Splitter:** a new `PanelSplitter` in `src/widgets/splitter.py` sits between the downloads panel and the browser.
+  - The panel defaults to 400 px with a 300 px minimum.
+  - The browser has a 200 px minimum and absorbs window resizes.
+  - The panel width is saved as `panel_width` in `config.json`, shortly after you stop dragging and again on close.
+- **Removed:** the screen-based `left_width`/`right_width`, the `self.height` attribute (it shadowed `QWidget.height()`), the fixed widths and the animated toggles.
+- **Panel and settings toggles:** `toggle_downloads` now just shows or hides the panel and keeps its width. `toggle_settings` swaps the splitter for the settings page and restores the previous panel state on return. `back_button_clicked` follows the same logic.
+- **Settings page:** it now sits in a scroll area, so a small window scrolls it instead of forcing the window wider. The three columns share the width, and the editors take the free width. Minimum widths come from the font, not the screen.
+- **Window minimum:** I added a 700×450 window minimum. The icon rail stays a fixed 50 px.
+- **Deleted file:** `utils/format.py` is gone because nothing used it. `files.txt` already listed files that no longer exist, so I left it alone.
+- **Adopted work:** I committed the uncommitted `claude_answers.md` (the UI4 reply log) as `7345d1b`.
+
+I did not do two things. The panel toggle has no animation, which the task marked optional. `BubbleLabel` in `dialogs.py` still positions itself from the screen size, since it's a floating window, not part of the layout.
+
+This machine's default Pythons have no PySide6. I ran the tests with `D:\ClaudeData\youtube-downloader\venv\Scripts\python.exe`.
+
+Do you want me to add the panel animation and move `BubbleLabel` into window coordinates now?
+
+No background process, next task can be sent
+-------------------- 08.12.2026 11:17 end -------------------------------
+
 -------------------- 08.12.2026 11:12 start -----------------------------
 UI4 is finished and pushed to `main`. All 99 pytest tests pass, including 4 new ones for the footer and filter. I haven't run the app to check the layout by eye.
 

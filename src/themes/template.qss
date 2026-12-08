@@ -1,0 +1,272 @@
+QPushButton#exit_button,
+QPushButton#minimize_button,
+QPushButton#maximize_button,
+QPushButton#settings_button,
+QPushButton#downloads_button,
+QPushButton#back_button,
+QPushButton#clear_cache,
+QPushButton#reload_button,
+QPushButton#dark_mode,
+QPushButton#exit_button:hover,
+QPushButton#minimize_button:hover,
+QPushButton#maximize_button:hover,
+QPushButton#settings_button:hover,
+QPushButton#downloads_button:hover,
+QPushButton#back_button:hover,
+QPushButton#clear_cache:hover,
+QPushButton#reload_button:hover,
+QPushButton#dark_mode:hover {
+    background: transparent;
+    border: none;
+}
+
+/* /////////////////////////////////////////////////////////////////////////////////////////////////
+Left Side - Download Options */
+#main_window .QWidget {
+	background-color: {surface};
+	border: 1px solid {border_soft};
+	text-align: left;
+	padding-left: 44px;
+	color: {text};
+}
+
+QFrame#downloads_panel {
+	background-color: {surface};
+	border: none;
+}
+
+QFrame#downloads_panel QLabel {
+	color: {text};
+	background: transparent;
+	border: none;
+	padding: 0px;
+}
+
+QFrame#downloads_panel QLabel#page_caption, QFrame#downloads_panel QLabel#queue_label {
+	color: {muted};
+}
+
+QLabel#page_title {
+	font-weight: bold;
+}
+
+QFrame#downloads_panel QPushButton {
+	background-color: {control};
+	color: {text};
+	border: 1px solid {border};
+	border-radius: 5px;
+	padding: 4px 8px;
+}
+
+QFrame#downloads_panel QPushButton:hover {
+	background-color: {control_hover};
+	color: {accent};
+}
+
+QFrame#downloads_panel QPushButton:disabled {
+	color: {disabled};
+	border: 1px solid {control_hover};
+}
+
+QListView#queue_view {
+	background-color: {field};
+	border: 1px solid {control_hover};
+	border-radius: 5px;
+	color: {text};
+	outline: none;
+}
+
+#main_window #queue_view .QWidget {
+	background-color: transparent;
+	border: none;
+	padding: 0px;
+}
+
+QProgressBar#overall_bar {
+	background-color: {field};
+	border: 1px solid {border};
+	border-radius: 5px;
+	color: {text};
+	text-align: center;
+	min-height: 22px;
+}
+
+QProgressBar#overall_bar::chunk {
+	background-color: {bar};
+	border-radius: 4px;
+}
+
+QFrame[objectName^="left_menu_frame"] {
+	background-color: {rail};
+	border: 1px solid {rail};
+    border-radius: 0px;
+    border-top-right-radius: 20px;
+    border-bottom-right-radius: 20px;
+	text-align: left;
+	color: {text};
+}
+
+QFrame[objectName^="left_menu_frame"] QPushButton {
+	background-color: {rail}; /* background-color: transparent; */
+	text-align: center;
+}
+
+QFrame[objectName^="left_menu_frame"] QPushButton:hover {
+	background-color: {rail_hover}; /* background-color: transparent; */
+	text-align: center;
+	color: {accent};
+}
+
+QFrame#title_handle_bar {
+	background-color: {rail};
+	border: 1px solid {rail};
+	text-align: left;
+	color: {text};
+}
+
+QFrame#title_bar {
+	background-color: {rail};
+	border: 1px solid {rail};
+	text-align: left;
+	color: {text};
+	min-height: 30px;
+	max-height: 30px;
+}
+
+QScrollArea#left_scroll_area {
+	background-color: {rail};
+	border: 1px solid {rail};
+	text-align: left;
+	color: {text};
+}
+
+#settings_widget2_1 QPushButton {
+	background-color: {input};
+	border: 1px solid {input_border};
+	text-align: left;
+	color: {text};
+} 
+
+#settings_widget2_1 QPushButton:hover {
+	background-color: {input};
+	border: 1px solid {input_border};
+	text-align: left;
+	color: {accent};
+}
+
+#settings_widget3_1 QPushButton {
+	background-color: {input};
+	border: 1px solid {input_border};
+	text-align: left;
+	color: {text};
+} 
+
+#settings_widget3_1 QPushButton:hover {
+	background-color: {input};
+	border: 1px solid {input_border};
+	text-align: left;
+	color: {accent};
+}
+
+/* /////////////////////////////////////////////////////////////////////////////////////////////////
+QMainWindow Options */
+QMainWindow {
+	background-color: {window};
+	border: 1px solid {window};
+	text-align: left;
+}
+
+/* /////////////////////////////////////////////////////////////////////////////////////////////////
+Settings Options */
+#settings_widget * {
+	color: {text};
+}
+
+QComboBox {
+	background-color: {surface};
+	border: 1px solid {border_soft};
+	text-align: left;
+	color: {text};
+}
+
+QComboBox QAbstractItemView::item {
+	background-color: {surface};
+	border: 1px solid {border_soft};
+	text-align: left;
+	color: {text};
+}
+
+QComboBox QAbstractItemView::item:selected {
+	background-color: {surface};
+	border: 1px solid {border_soft};
+	text-align: left;
+	color: {accent};
+}
+
+QLineEdit {
+	background-color: {input};
+	border: 1px solid {input_border};
+	text-align: left;
+	color: {text};
+}
+
+#download_location_button {
+	background-color: {input};
+	color: {text};
+	border: 1px solid {border};
+	border-radius: 5px;
+	width: 50px;
+}
+
+#download_location_button:hover {
+	background-color: {control_hover};
+}
+
+#settings_widget1_3 QPushButton {
+	background-color: {input};
+	border: 1px solid {input_border};
+	text-align: left;
+	color: {text};
+}
+
+#settings_widget1_3 QPushButton:hover {
+	color: {accent};
+}
+
+QToolTip {
+	background-color: {surface};
+	border: 1px solid {border_soft};
+	text-align: left;
+	color: {text};
+}
+
+QScrollBar {
+	background-color: {surface};
+	border: 1px solid {border_soft};
+}
+
+/* QScrollBar::handle:hover {
+	background-color: {accent};
+} */
+
+QScrollBar::up-arrow:hover {
+	background-color: {accent};
+}
+QScrollBar::down-arrow:hover {
+	background-color: {accent};
+}
+QListWidget#preset_list {
+	background-color: {surface};
+	border: 1px solid {border_soft};
+	color: {text};
+}
+
+QListWidget#preset_list::item:selected {
+	background-color: {selected};
+	color: {text};
+}
+
+#settings_widget1_3 QPushButton:checked {
+	background-color: {selected};
+	color: {text};
+}

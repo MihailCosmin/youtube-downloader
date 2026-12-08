@@ -13,6 +13,7 @@ from downloads.progress import CANCELLED, DONE, DOWNLOADING, FAILED, PAUSED, PRO
 from downloads.queue import ID_MIME, ITEM_ROLE, QueueManager
 from test_queue import FakeDownloader, wait_until
 from widgets.downloads import DownloadsPanel
+from themes.theme import accent_color
 from widgets.downloads.delegate import RowColors
 from widgets.downloads.page import classify_page
 from widgets.downloads.rows import MOVE_UP, PAUSE, REMOVE, RETRY
@@ -306,7 +307,7 @@ def test_every_state_paints(env):
     blue = [image.pixelColor(x, y) for y in range(rect.top(), rect.bottom()) for x in range(rect.left(), rect.center().x())]
     assert any(c.blue() > 200 and c.red() < 60 and c.green() < 60 for c in blue)
     env.panel.set_theme(False, "Green")
-    assert env.view.delegate.colors.accent == QColor("green")
+    assert env.view.delegate.colors.accent == QColor(accent_color("Green"))
     assert env.view.delegate.colors == RowColors.for_theme(False, "green")
     view.viewport().grab()
     for n in range(len(states)):

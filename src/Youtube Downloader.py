@@ -1,5 +1,4 @@
 from os import mkdir
-from os import listdir
 from os.path import sep
 from os.path import isdir
 from os.path import isfile
@@ -9,8 +8,6 @@ from os.path import realpath
 from os.path import basename
 from os.path import expanduser
 
-from re import findall
-from re import sub
 
 import logging
 import sys
@@ -64,12 +61,11 @@ from widgets.left_menu import LeftMenu
 from widgets.dialogs import BubbleLabel
 
 from utils.common import clean_path
+from themes.theme import IconTheme, render_qss
 
 QUEUE_FILE = "src/config/queue.json"
 MIN_WINDOW_WIDTH = 700
 MIN_WINDOW_HEIGHT = 450
-ACCENT = r'	color: [a-z]+;'
-SVG_FILL = r' fill="[a-z]+" '
 
 class YoutubeDownloader(QMainWindow):
     def __init__(self):
@@ -138,9 +134,8 @@ class YoutubeDownloader(QMainWindow):
         self.app_layout.addWidget(self.settings_page, 1)
         self.settings_page.hide()
 
-        with open(f"src/themes/{self.config['theme'][0]}.qss", "r", encoding="utf-8") as _:
-            stylesheet = _.read()
-        self.setStyleSheet(stylesheet)
+        self.icon_theme = IconTheme(self)
+        self._apply_theme()
         self.setWindowFlags(Qt.FramelessWindowHint)
 
         self.showMaximized()
@@ -307,34 +302,19 @@ class YoutubeDownloader(QMainWindow):
     def change_theme(self, theme: str):
         if self.settings_widget.theme_combo is not None:
             self.settings_widget.theme_combo.setCurrentText(theme)
-        with open(f"src/themes/{theme}.qss", "r", encoding="utf-8") as _:
-            stylesheet = _.read()
-        if f"	color: {self.config['accent'][0].lower()};" not in stylesheet:
-            self.config['theme'] = [theme, False]
-            self.change_accent(self.config['accent'][0])
-        else:
-            self.setStyleSheet(stylesheet)
-        self._apply_panel_theme(theme=theme)
+        self.config['theme'] = [theme, False]
+        self._apply_theme()
 
     def change_accent(self, accent: str):
-        with open(f"src/themes/{self.config['theme'][0]}.qss", "r", encoding="utf-8") as _:
-            stylesheet = _.read()
+        self._apply_theme(accent=accent)
 
-        for acc in findall(ACCENT, stylesheet):
-            if acc not in ("	color: white;", "	color: black;", "	color: transparent;"):
-                stylesheet = stylesheet.replace(acc, f"	color: {accent.lower()};")
-                break
-        with open(f"src/themes/{self.config['theme'][0]}.qss", "w", encoding="utf-8") as _:
-            _.write(stylesheet)
-        for svg in listdir("src/images/icons"):
-            if svg.endswith("_hover.svg"):
-                with open(f"src/images/icons/{svg}", "r", encoding="utf-8") as _:
-                    svg_data = _.read()
-                svg_data = sub(SVG_FILL, f' fill="{accent.lower()}" ', svg_data)
-                with open(f"src/images/icons/{svg}", "w", encoding="utf-8") as _:
-                    _.write(svg_data)
-        self.setStyleSheet(stylesheet)
-        self._apply_panel_theme(accent=accent)
+    def _apply_theme(self, theme: str = None, accent: str = None):
+        """Render the QSS template and tint the icons in memory: no file is written."""
+        theme = theme or self.config['theme'][0]
+        accent = accent or self.config['accent'][0]
+        self.setStyleSheet(render_qss(theme, accent))
+        self.icon_theme.apply(theme, accent)
+        self._apply_panel_theme(theme=theme, accent=accent)
 
     def change_download_location(self, location: str):
         pass

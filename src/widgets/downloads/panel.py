@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QMenu, QPr
 
 from downloads.progress import (CANCELLED, DONE, FAILED, PAUSED, format_bytes, format_duration)
 from downloads.queue import QueueManager
+from themes.theme import menu_qss
 from utils.thread import Worker
 from widgets.downloads.action_bar import ActionBar
 from widgets.downloads.delegate import RowColors
@@ -361,17 +362,8 @@ class DownloadsPanel(QFrame):
     def make_menu(self) -> QMenu:
         menu = QMenu(self)
         menu.setObjectName("queue_menu")
-        # QMenu is a top-level window and does not get the window's stylesheet
-        if self._dark:
-            bg, fg = "rgb(38, 38, 38)", "white"
-        else:
-            bg, fg = "rgb(255, 255, 255)", "black"
-        menu.setStyleSheet(
-            f"QMenu {{background-color: {bg}; border: 1px solid {bg}; color: {fg}; padding: 5px;}}"
-            f"QMenu::item {{background-color: {bg}; color: {fg}; padding: 4px 20px;}}"
-            f"QMenu::item:selected {{color: {self._accent};}}"
-            f"QMenu::item:disabled {{color: grey;}}"
-            f"QMenu::separator {{height: 1px; background: grey; margin: 4px 8px;}}")
+        # QMenu is a top-level window: it gets the palette of the app through its own stylesheet
+        menu.setStyleSheet(menu_qss("Dark" if self._dark else "Light", self._accent))
         return menu
 
     # -- queue state -------------------------------------------------------------------

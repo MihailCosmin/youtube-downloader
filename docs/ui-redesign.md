@@ -114,7 +114,7 @@ Duplicates are found by video id (`watch?v=`, `youtu.be/`, `shorts/`, `embed/`, 
 | `panel.py` | `DownloadsPanel`: wires everything to the `QueueManager`; playlists of a playlist page are read in the background (cached by list id) for the count; footer (overall bar with text, Start/Pause, Stop, Clear finished), counts line and a status filter (`filter.py`, `StatusFilterModel`, a QSortFilterProxyModel; reorder by drag maps proxy rows to queue rows). |
 
 Hover buttons: running `⏸ ✕`, waiting `▲ ✕`, paused `▶ ✕`, failed/cancelled `↻ ✕`, done `📂 ✕`. Double click on a done row
-opens the file. The QMenu still gets an inline stylesheet (UI6 moves it to the palette).
+opens the file. The QMenu stylesheet comes from the palette (`themes.theme.menu_qss`).
 
 ## Layout and theme
 
@@ -124,7 +124,7 @@ opens the file. The QMenu still gets an inline stylesheet (UI6 moves it to the p
 - The downloads button shows/hides the panel (width kept); the settings button replaces splitter by the settings page
   (`SettingsPage`, a scroll area around `SettingsWidget`: three columns with equal stretch, editors take the free width, a
   small window scrolls) and brings back the previous panel state. No animation.
-- Theme: one QSS template with tokens (`{bg}`, `{surface}`, `{text}`, `{muted}`, `{accent}`) rendered in memory for Dark and
+- Theme (`src/themes/theme.py` + `template.qss`, done in UI6): one QSS template with tokens (`{bg}`, `{surface}`, `{text}`, `{muted}`, `{accent}`) rendered in memory for Dark and
   Light. The accent colour no longer rewrites files: SVG icons are tinted in memory (`QSvgRenderer` → `QPixmap` → `QIcon`).
   Context menus and the delegate take their colours from the same palette (no inline stylesheets in `left.py`).
 - `utils/format.py`: `format_loading_bar` is removed (UI4); `format_button` went with the old UI (UI5: `utils/format.py` deleted); sizes and colours come from QSS.
