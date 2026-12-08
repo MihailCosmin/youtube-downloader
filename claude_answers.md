@@ -1,3 +1,31 @@
+-------------------- 08.12.2026 10:00 start -----------------------------
+I wrote the redesign plan to `docs/ui-redesign.md` and split it into 8 tasks (UI1–UI8) in a new `tasklist.json`. Both are committed and pushed to `main`, and no code has changed yet.
+
+**Why the queue looks wrong now:**
+- **Clipped titles and status:** each queue item is a button with centred text inside a column fixed at 17 % of the screen width. Long titles get cut off on both sides, and the `[done]`/`[waiting]` prefix is often cut off with them.
+- **No exact progress:** there is one bar of about 110 px for the whole queue, and its text is hidden while downloading. The download side only sends a whole-number percent, with no size, speed or time left.
+- **Bar jumps back to 0:** the video and audio parts each report 0–100 %, and the merge step afterwards isn't reported at all.
+- **Accidental removal:** a single click on a queue item deletes it.
+- **Accent colour edits files:** changing the accent rewrites the `.qss` and `.svg` files on disk, which breaks in the packaged exe.
+
+**What the redesign does:**
+- **Downloads panel:** a resizable panel next to the browser. It shows the current page's title and only the buttons that fit that page: Download now, Add to queue, or Add playlist with the video count.
+- **Queue rows:** each row is a real list entry, not a button. The title is shortened at the end, with the full title and link in a tooltip. The running item shows an exact bar and text, for example `62.4 % · 30.1 / 48.2 MB · 3.4 MB/s · 0:05 left · video 1/2`, then `merging`.
+- **Row actions:** pause/cancel, retry, move up/down, remove, copy URL, open folder. A click only selects.
+- **Footer:** overall progress (`10/25 · 41 % · 1.2 GB left`), Start/Pause/Stop, Clear finished and a status filter.
+- **One download path:** "Download now" goes through the queue too, so the three separate progress bars go away. The queue is saved and restored on restart.
+- **Theme:** colours are built in memory from one template, and icons are recoloured in memory, so nothing is written to disk.
+
+**Order:** UI1 progress engine (with tests) → UI2 queue logic and saving → UI3 panel and rows → UI4 footer → UI5 resizable layout → UI6 theme → UI7 thumbnails (optional) → UI8 tests and a visual check of the whole flow. I also committed the previously untracked `claude_answers.md` on its own.
+
+Before I start UI1, three decisions:
+1. **Panel position:** a resizable panel on the left (what I recommend, close to today's layout), a drawer under the browser, or a separate full-screen Downloads page?
+2. **Thumbnails (UI7):** include them now, or skip them? I recommend including them; it is small work.
+3. **Mockup first:** shall I first make a clickable HTML mockup of the panel for you to check?
+
+No background process, next task can be sent
+-------------------- 08.12.2026 10:00 end -------------------------------
+
 -------------------- 08.12.2026 09:47 start -----------------------------
 The clipped text was the progress bar next to "Download Playlist". It has a fixed width of about 35% of the left panel, and "N added to the queue" was too long for it. I shortened the bar texts, but I haven't run the app to check how they look.
 
