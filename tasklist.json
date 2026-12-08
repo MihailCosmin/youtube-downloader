@@ -155,13 +155,13 @@
     {
       "id": "youtube-downloader-N2",
       "section": "validation",
-      "status": "done",
+      "status": "todo",
       "group": "",
       "model": "sonnet",
       "effort": "medium",
       "short": "Run the redesigned UI on a real screen with AutoMonkey and a real YouTube playlist",
       "details": "Continues youtube-downloader-UI8. UI8 tested the flow with pytest-qt and scripted screenshots (fake downloader, stand-in browser). Left: real mouse and keyboard run with the visual-testing skill (AutoMonkey MCP, not available in the UI8 session) on the real app: the real YouTube page, a real 45-video playlist, real yt-dlp downloads with video+audio merge, thumbnails from i.ytimg.com, window drag-resize and splitter drag, Dark/Light with two accents, restart with a saved queue. Check no text is clipped and the progress text matches yt-dlp. Test temp folders under D:\\ClaudeTemp\\youtube-downloader.",
-      "done": "2026-12-08T11:37:04"
+      "done": null
     },
     {
       "id": "youtube-downloader-N1",
