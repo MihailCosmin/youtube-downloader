@@ -1,3 +1,25 @@
+-------------------- 08.12.2026 11:34 start -----------------------------
+UI8 is done and pushed to `main`, and all 171 tests pass. The visual test is a scripted Qt run, not a real-mouse AutoMonkey run, because that MCP wasn't available in this session. The whole thing ran with the fake downloader and a stand-in for the browser page. I didn't run it against real YouTube, yt-dlp downloads or real mouse input.
+
+- **pytest-qt tests:** `tests/test_queue_ui.py` has 29 tests, and I added `pytest-qt` to `requirements-dev.txt`.
+  - They cover the model signals, the queue manager with the fake downloader, and the delegate.
+  - On the delegate, I checked that `62.4 % · video 1/2` and `30.1 / 48.2 MB · 3.4 MB/s · 0:05 left` are not cut at 300, 400 or 700 px, with and without thumbnails.
+  - They also check that long titles are elided before the hover buttons, that nothing is painted in the row padding in both themes, and that the queue label is elided at 300 px.
+- **Visual flow:** `tests/test_visual_flow.py` runs the real panel inside the real splitter with the app stylesheet. It goes through the 45-video playlist, a single video, a failing item, pause/resume/cancel/retry, reorder, Ctrl+V paste, window and splitter resize, Dark/Light with four accents, and a restart with the saved queue. It saves 13 screenshots to `D:\ClaudeTemp\youtube-downloader\visual\`, and I looked at them.
+- **Three bugs found and fixed:**
+  - The queue label ("48 items · 5 done · 1 failed · 41 waiting") was cut off by the filter box at 300 px. It is now elided, with the full text in the tooltip.
+  - The vertical scrollbar was drawn as an empty box with two blank squares, because `template.qss` styled `QScrollBar` without its sub-controls. It now shows a handle only.
+  - The row separator was a blurred two-pixel line. It is now one pixel.
+- **Fonts:** the offscreen Qt plugin has no fonts here, so every text width was wrong at first. `tests/conftest.py` now points `QT_QPA_FONTDIR` at `C:\Windows\Fonts`, and the Qt tests use Segoe UI 9 pt.
+- **Tests:** I ran them with `D:\ClaudeData\youtube-downloader\venv\Scripts\python`. The default Python on this machine has no PySide6.
+- **Left over:** the real-screen run is now task `youtube-downloader-N2`, placed right after UI8. UI8's Done note and `docs/ui-redesign.md` (new "UI8 test" section) record the details.
+- **Uncommitted work:** the `claude_answers.md` change from the UI7 session was uncommitted, so I committed it separately. The `tasklist.json` done-mark went in with the UI8 commit.
+
+Do you want me to do N2 now?
+
+No background process, next task can be sent
+-------------------- 08.12.2026 11:34 end -------------------------------
+
 -------------------- 08.12.2026 11:24 start -----------------------------
 UI7 is done and pushed to `main`. Queue rows now show a 64×36 video thumbnail. It is a placeholder (play triangle) until the image loads, and for playlist or non-YouTube URLs. All 135 tests pass offscreen, 4 of them new in `tests/test_thumbs.py`; I didn't run `tests/test_download_video.py`. I haven't seen it on a real screen or with the real `i.ytimg.com`.
 
