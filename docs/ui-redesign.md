@@ -1,0 +1,97 @@
+# UI redesign plan (08.12.2026)
+
+The tasks are in `tasklist.json` (group `UI redesign`, ids UI1-UI8). This file holds the design.
+
+## What is wrong now
+
+Seen in the screenshot of a 45-video playlist and in the code:
+
+| Problem | Cause |
+|---|---|
+| Queue titles are clipped on both sides ("ing Adventure and the Sly Fox!") and the `[done]` / `[waiting]` status is often cut off | Each queue item is a `QPushButton` with centred text in a column fixed at 17 % of the screen width (`left.py`, `left_width`); the status is a text prefix |
+| No exact progress | One tiny bar (35 % of the panel, ~110 px) next to "Download Queue"; `_progress_bar_update` hides the text while downloading; only an integer percent is sent, no MB, speed or ETA |
+| The bar jumps back to 0 | yt-dlp downloads video and audio streams separately; each stream reports 0-100 %; merging / audio conversion is not reported at all |
+| No per-item progress | Items only get a status word; the percent of the current item is folded into the queue total |
+| A click on a queue item deletes it | `button.clicked.connect(remove_checklist_button)` |
+| No cancel, pause, retry, clear finished, open folder | Not built |
+| Three progress bars, three code paths | Single video, playlist and queue each have their own bar and worker |
+| Layout breaks on resize / other screens | Widths and heights computed from the primary screen size and fixed (`setFixedWidth`, `setFixedHeight`) |
+| Accent colour rewrites `src/themes/*.qss` and `src/images/icons/*_hover.svg` on disk | `change_accent`; breaks in the frozen exe (read-only / reinstall loses it) and leaves the repo dirty |
+| `left_widget` background is `red` in Dark.qss | leftover |
+
+## Target layout
+
+```
+┌rail┬──────────── Downloads panel (QSplitter, default 400 px, resizable) ───┬── YouTube ──
+│ ←  │ On this page: Ridichea uriașă | Poveste pentru copii …   (video)      │
+│ ⬇  │ [⬇ Download now] [+ Add to queue] [≡ Add playlist (45)]                │
+│ ⟳  │ ────────────────────────────────────────────────────────────────────── │
+│    │ Queue  25 items · 9 done · 1 failed · 15 waiting      [filter ▾] [⋯]   │
+│    │ ┌────────────────────────────────────────────────────────────────────┐ │
+│    │ │[thumb] The Giant Radish | Story for Children | Tr…            ✓    │ │
+│    │ │        Done · 48.2 MB · 0:11:00                          [📂]       │ │
+│    │ │[thumb] Ivan Turbinca | Children's Story | Trilu…          [⏸][✕]   │ │
+│    │ │        ██████████████░░░░░░░░  62.4 %   video 1/2                   │ │
+│    │ │        30.1 / 48.2 MB · 3.4 MB/s · 0:05 left                        │ │
+│    │ │[thumb] Harap Alb | Bedtime story for kids | Tri…          [▲][✕]   │ │
+│    │ │        Waiting                                                     │ │
+│    │ │[thumb] Pinocchio | Bedtime Story for Kids | Tr…           [↻][✕]   │ │
+│    │ │        Failed: HTTP Error 403 (see log)                            │ │
+│    │ └────────────────────────────────────────────────────────────────────┘ │
+│    │ Overall ██████████░░░░░░░░░░  10/25 · 41 % · 1.2 GB left · ~6 min      │
+│    │ [▶ Start] [⏸ Pause] [■ Stop]                       [Clear finished]    │
+```
+
+- **One pipeline.** "Download now" adds the current video to the top of the queue and starts it; "Add playlist" fills the queue
+  (as today). The three separate bars go away.
+- **Context-aware action bar.** It shows the title of the current page and enables only the actions that fit it (video page,
+  playlist page, home/feed page). The playlist button shows the number of videos once known.
+- **Queue rows** (`QListView` + model + custom delegate, not buttons): two or three lines, title elided at the right with the full
+  title and URL in the tooltip, status icon/colour, and for the running item a real progress bar with the exact text
+  `62.4 %`, `30.1 / 48.2 MB · 3.4 MB/s · 0:05 left` and the stage (`video 1/2`, `audio 2/2`, `merging`, `converting to mp3`).
+  Done rows show the size and an "open folder" button; failed rows show the short error and a retry button.
+- **Row actions** on hover and in the context menu: pause/cancel (running), move up/down, retry (failed), remove, copy URL,
+  open in the browser, open file / folder (done). A single click selects; nothing is removed by a click. Multi-select + Delete
+  key; drag to reorder; paste URLs (Ctrl+V and context menu, as today).
+- **Footer**: overall bar with text (`10/25 · 41 % · 1.2 GB left · ~6 min`), Start / Pause / Stop, Clear finished, filter
+  (all / active / failed / done).
+- **Notifications**: the existing `BubbleLabel` for "queue finished, 1 failed".
+
+## Progress model
+
+`DownloadItem` (dataclass): `id`, `url`, `title`, `thumbnail`, `status` (`waiting`, `downloading`, `processing`, `paused`, `done`,
+`failed`, `cancelled`), `stage`, `stream_index` / `stream_count`, `downloaded_bytes`, `total_bytes`, `speed`, `eta`,
+`filepath`, `error`.
+
+- The yt-dlp progress hook sends a dict per update: `downloaded_bytes`, `total_bytes` or `total_bytes_estimate`, `speed`, `eta`,
+  `fragment_index` / `fragment_count` (HLS/DASH without a byte total), `info_dict.format_id`.
+- **Combined percent over streams**: the sizes of `requested_formats` (`filesize` / `filesize_approx`) weight each stream, so
+  video+audio is one 0-100 % run instead of two. Without sizes: equal weights. Fragment count is the fallback when there is no
+  byte total.
+- `postprocessor_hooks` give the `processing` stage (`Merger`, `ExtractAudio`, ...), shown as an indeterminate bar with its name.
+- These rules are a pure function (`progress.py`) with unit tests; the Qt side only displays the result.
+- Signals carry `(item_id, dict)`, throttled to about 10 updates per second per item so the GUI stays smooth.
+- **Cancel / pause**: a flag checked in the progress hook raises `yt_dlp.utils.DownloadCancelled`; pause = cancel and keep the
+  `.part` file, resume = download again (yt-dlp continues the `.part`).
+- **Persistence**: the queue (items, statuses, file paths) is saved to `src/config/queue.json` and restored at start; items that
+  were downloading come back as `waiting`.
+
+## Layout and theme
+
+- `QSplitter` between the downloads panel and the browser instead of widths computed from the screen size; the panel width is
+  saved in the config. The settings page keeps its place but uses layouts with stretch, not fixed sizes.
+- Theme: one QSS template with tokens (`{bg}`, `{surface}`, `{text}`, `{muted}`, `{accent}`) rendered in memory for Dark and
+  Light. The accent colour no longer rewrites files: SVG icons are tinted in memory (`QSvgRenderer` → `QPixmap` → `QIcon`).
+  Context menus and the delegate take their colours from the same palette (no inline stylesheets in `left.py`).
+- `utils/format.py` (`format_button`, `format_loading_bar`) is removed; sizes and colours come from QSS.
+
+## Order
+
+1. UI1 engine: progress model + hooks + cancel (testable without the GUI)
+2. UI2 queue manager + model + persistence, single video through the queue
+3. UI3 downloads panel: action bar, list view + delegate, row actions
+4. UI4 footer: overall progress, start/pause/stop, clear, filter
+5. UI5 layout: splitter, no fixed sizes, panel toggle
+6. UI6 theme tokens, in-memory accent and icons
+7. UI7 thumbnails (optional)
+8. UI8 tests (pytest for progress, pytest-qt for model/delegate) and a visual test of the whole flow
