@@ -1,3 +1,35 @@
+-------------------- 08.12.2026 10:51 start -----------------------------
+UI2 is finished and pushed as `a98873e`. Single videos, playlists and pasted URLs now all go through one download queue, and the queue is saved to `src/config/queue.json` and loaded again at start.
+
+**What changed**
+- **New `src/downloads/queue.py`:**
+  - `QueueModel` is the list model the downloads panel will show. It has one role for each field of a download item.
+  - `QueueManager` downloads one item at a time. It can start, pause and stop the whole queue. Each item can be paused, cancelled, retried, resumed, removed or moved.
+  - **Download now** puts a video at the top and starts it. A download that was running stops (its `.part` file stays) and carries on after the new one.
+  - The same video is never queued twice, even under a different link (`youtu.be/…`, `shorts/…`, a playlist link).
+- **Saving:** the queue is saved on every change and when the app closes. A download that was running when the app closed comes back as waiting and resumes its `.part` file. If `queue.json` can't be read, it is kept as `queue.json.bad` and the queue starts empty.
+- **Main window:** the old `self.queue` / `self.queue_status` and the two download routines are gone.
+  - "Download Current Video" uses Download now.
+  - "Download Queue" starts the queue, and reads "Pause Queue" while it runs.
+  - When the queue finishes, a message says how many items are done and how many failed.
+- **Queue list (`left.py`):** the item buttons follow the model and show the status, or the exact percent or stage while downloading. The right-click menu has Pause, Cancel, Resume, Retry, Download now, Move up/down, Remove and Copy URL.
+- **Behaviour change:** clicking a queue item no longer deletes it; use Remove in the right-click menu. Before, a misclick could drop an item that was downloading. UI3 makes a click select the item.
+- `docs/ui-redesign.md` has a table of what each queue action does, and the README mentions `queue.json`.
+
+**Checked**
+- All 60 tests pass, including 27 new ones in `tests/test_queue.py`. Most use a fake downloader; one downloads for real from a local server. I ran the queue tests 3 more times with no random failures.
+- An offscreen run of the real main window worked:
+  - a single video downloaded and both bars showed "Done";
+  - adding the same video again gave "Already in the queue";
+  - a queue with one broken link (404) ended with "Queue finished: 1 done, 1 failed";
+  - moving and removing items updated the list;
+  - `queue.json` was written on close.
+
+I haven't tested it by hand in the visible app; that is the UI8 test task. I also committed the uncommitted `claude_answers.md` log in its own commit (`0ad460b`). No new tasks were needed; UI3 (the new downloads panel) is next.
+
+No background process, next task can be sent
+-------------------- 08.12.2026 10:51 end -------------------------------
+
 -------------------- 08.12.2026 10:40 start -----------------------------
 I finished UI1: downloads now report exact per-item progress with bytes, speed, ETA and stage, and can be cancelled. It's committed and pushed to `main` (581b781). The 33 new tests pass, and a real YouTube download that merges video and audio showed one continuous 0–100 % run.
 
