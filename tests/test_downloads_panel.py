@@ -295,14 +295,14 @@ def test_every_state_paints(env):
         item.apply(state)
         model.changed(item.id)
     view = env.view
-    view.hover_pos = view.visualRect(model.index(5, 0)).center()
-    view.selectionModel().select(model.index(6, 0), view.selectionModel().SelectionFlag.Select)
+    view.hover_pos = view.visualRect(view.model().index(5, 0)).center()
+    view.selectionModel().select(view.model().index(6, 0), view.selectionModel().SelectionFlag.Select)
     env.panel.set_theme(True, "Blue")
     view.refresh_animation()
     assert view._animation.isActive()  # starting / merging rows move
     image = view.viewport().grab().toImage()
     # the downloading row has a bar half filled with the accent colour
-    rect = view.visualRect(model.index(1, 0))
+    rect = view.visualRect(view.model().index(1, 0))
     blue = [image.pixelColor(x, y) for y in range(rect.top(), rect.bottom()) for x in range(rect.left(), rect.center().x())]
     assert any(c.blue() > 200 and c.red() < 60 and c.green() < 60 for c in blue)
     env.panel.set_theme(False, "Green")
@@ -339,3 +339,63 @@ def test_retry_button_of_a_failed_row(env):
     env.fake.hold.add(item.url)
     QTest.mouseClick(env.view.viewport(), Qt.LeftButton, Qt.NoModifier, button_center(env.view, 0, RETRY))
     wait_until(lambda: item.status == DOWNLOADING)
+
+
+def test_footer_text_counts_and_clear_finished(env):
+    panel = env.panel
+    env.manager.add(yt(1), "one")
+    env.manager.add(yt(2) + "&fail", "two")
+    assert "2 items" in panel.queue_label.text() and "2 waiting" in panel.queue_label.text()
+    assert not panel.clear_button.isEnabled() and not panel.stop_button.isEnabled()
+    panel.start_button.click()
+    wait_until(lambda: not env.manager.running)
+    text = panel.queue_label.text()
+    assert "1 done" in text and "1 failed" in text
+    assert panel.overall_bar.text().startswith("2/2 · 100 %")
+    assert panel.clear_button.isEnabled()
+    panel.clear_button.click()
+    assert [i.url for i in env.manager.items()] == [yt(2) + "&fail"]
+    panel.clear_button.setEnabled(True)
+    panel.clear_button.click()
+    assert env.messages[-1] == "No finished items to remove"
+
+
+def test_overall_text_has_bytes_left_and_eta(env):
+    item = env.manager.add(yt(1), "one")
+    item.total_bytes, item.downloaded_bytes = 2 * 1024 ** 3, 1024 ** 3
+    env.manager.add(yt(2), "two").total_bytes = 1024 ** 3
+    left, eta = env.manager.remaining()
+    assert left == 2 * 1024 ** 3 and eta is None
+    env.panel._refresh_footer()
+    assert env.panel.overall_bar.text() == "0/2 · 0 % · 2.0 GB left"
+
+
+def test_stop_button_returns_the_running_item_to_waiting(env):
+    env.fake.hold.add(yt(1))
+    item = env.manager.add(yt(1), "one")
+    env.panel.start_button.click()
+    wait_until(lambda: item.percent == 42.5)
+    assert env.panel.stop_button.isEnabled()
+    env.panel.stop_button.click()
+    wait_until(lambda: item.status == WAITING)
+    assert env.panel.start_button.text() == "Start queue"
+
+
+def test_status_filter_shows_one_group_and_keeps_reorder_working(env):
+    env.manager.add(yt(1), "one")
+    env.manager.add(yt(2) + "&fail", "two")
+    env.manager.add(yt(3), "three")
+    env.panel.start_button.click()
+    wait_until(lambda: not env.manager.running)
+    env.manager.add(yt(4), "four")
+    model = env.view.model()
+    assert model.rowCount() == 4
+    for mode, titles in (("done", ["one", "three"]), ("failed", ["two"]), ("active", ["four"])):
+        env.panel.set_filter(mode)
+        assert env.panel.filter_box.currentData() == mode
+        assert [model.index(r, 0).data() for r in range(model.rowCount())] == titles
+    env.panel.set_filter("done")
+    env.panel._move_items([env.manager.items()[2].id], 0)  # "three" before "one"
+    assert [i.title for i in env.manager.items()] == ["three", "one", "two", "four"]
+    env.panel.set_filter("all")
+    assert model.rowCount() == 4

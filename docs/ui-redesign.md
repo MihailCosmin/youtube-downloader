@@ -111,7 +111,7 @@ Duplicates are found by video id (`watch?v=`, `youtu.be/`, `shorts/`, `embed/`, 
 | `delegate.py` | `QueueDelegate`: paints the rows (status icon, title elided at the right, bar with exact percent, indeterminate bar while starting or merging, hover buttons), handles the button clicks without touching the selection, tooltips. `RowColors` per theme and accent. |
 | `view.py` | `QueueView` (`QListView`): extended selection, Delete removes the selected rows, Ctrl+V pastes, drag and drop reorders (through `QueueManager.move_items`), links dropped from outside are added. |
 | `action_bar.py` | Caption and title of the browser page; Download now / Add to queue (`In the queue` when queued) / Add playlist (count once read). |
-| `panel.py` | `DownloadsPanel`: wires everything to the `QueueManager`; playlists of a playlist page are read in the background (cached by list id) for the count; small footer (overall bar, Start/Pause) until UI4. |
+| `panel.py` | `DownloadsPanel`: wires everything to the `QueueManager`; playlists of a playlist page are read in the background (cached by list id) for the count; footer (overall bar with text, Start/Pause, Stop, Clear finished), counts line and a status filter (`filter.py`, `StatusFilterModel`, a QSortFilterProxyModel; reorder by drag maps proxy rows to queue rows). |
 
 Hover buttons: running `⏸ ✕`, waiting `▲ ✕`, paused `▶ ✕`, failed/cancelled `↻ ✕`, done `📂 ✕`. Double click on a done row
 opens the file. The QMenu still gets an inline stylesheet (UI6 moves it to the palette).
@@ -123,7 +123,7 @@ opens the file. The QMenu still gets an inline stylesheet (UI6 moves it to the p
 - Theme: one QSS template with tokens (`{bg}`, `{surface}`, `{text}`, `{muted}`, `{accent}`) rendered in memory for Dark and
   Light. The accent colour no longer rewrites files: SVG icons are tinted in memory (`QSvgRenderer` → `QPixmap` → `QIcon`).
   Context menus and the delegate take their colours from the same palette (no inline stylesheets in `left.py`).
-- `utils/format.py` (`format_button`, `format_loading_bar`) is removed; sizes and colours come from QSS.
+- `utils/format.py`: `format_loading_bar` is removed (UI4); `format_button` goes with the old UI; sizes and colours come from QSS.
 
 ## Order
 

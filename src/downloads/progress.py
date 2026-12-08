@@ -403,3 +403,16 @@ def progress_text(state: dict) -> str:
     if eta:
         parts.append(f"{eta} left")
     return " · ".join(parts)
+
+
+def format_duration(seconds) -> str:
+    """'~6 min', '~45 s', '~1 h 5 min'; '' when unknown."""
+    seconds = _number(seconds)
+    if seconds is None or seconds < 0:
+        return ""
+    seconds = int(round(seconds))
+    if seconds < 60:
+        return f"~{seconds} s"
+    minutes = max(1, round(seconds / 60))
+    hours, minutes = divmod(minutes, 60)
+    return f"~{hours} h {minutes} min" if hours else f"~{minutes} min"

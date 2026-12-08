@@ -369,6 +369,17 @@ class QueueManager(QObject):
         partial = sum((i.percent or 0.0) for i in items if i.status in ACTIVE)
         return finished, len(items), round((finished * 100 + partial) / len(items), 1)
 
+    def remaining(self) -> tuple[int, float | None]:
+        """(bytes left over the items still to download whose size is known, seconds left at
+        the speed of the running item or None when that is unknown)."""
+        left = 0
+        for item in self.model.items():
+            if item.status in (WAITING, PAUSED, DOWNLOADING, PROCESSING) and item.total_bytes:
+                left += max(0, item.total_bytes - (item.downloaded_bytes or 0))
+        current = self.find(self._current) if self._current else None
+        speed = current.speed if current is not None else None
+        return left, (left / speed if speed and left else None)
+
     # -- adding ------------------------------------------------------------------------
     def add(self, url: str, title: str = "", top: bool = False) -> DownloadItem | None:
         """Add a video at the end (or the top); None when it is already in the queue."""

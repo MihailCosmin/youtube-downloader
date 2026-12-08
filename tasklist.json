@@ -67,12 +67,12 @@
     {
       "id": "youtube-downloader-UI4",
       "section": "main",
-      "status": "todo",
+      "status": "done",
       "group": "UI redesign",
       "model": "sonnet",
       "effort": "medium",
       "short": "Queue footer: overall bar with text, Start/Pause/Stop, Clear finished, status filter",
-      "details": "See docs/ui-redesign.md. Footer of the downloads panel: overall progress bar with text '10/25 · 41 % · 1.2 GB left · ~6 min', counts line in the queue header (items, done, failed, waiting), Start / Pause / Stop, Clear finished, filter (all / active / failed / done) via QSortFilterProxyModel. BubbleLabel message when the queue finishes ('done, 1 failed'). Remove the three old progress bars and utils/format.format_loading_bar. Depends on UI3.",
+      "details": "See docs/ui-redesign.md. Footer of the downloads panel: overall progress bar with text '10/25 · 41 % · 1.2 GB left · ~6 min', counts line in the queue header (items, done, failed, waiting), Start / Pause / Stop, Clear finished, filter (all / active / failed / done) via QSortFilterProxyModel. BubbleLabel message when the queue finishes ('done, 1 failed'). Remove the three old progress bars and utils/format.format_loading_bar. Depends on UI3. Done 08.12.2026: footer in widgets/downloads/panel.py (overall bar text "10/25 · 41 % · 1.2 GB left · ~6 min" via QueueManager.remaining() and progress.format_duration; Start/Pause, Stop, Clear finished), counts line in the queue header, status filter (all/active/failed/done) with widgets/downloads/filter.py QSortFilterProxyModel, drag reorder mapped to source rows; format_loading_bar removed (old bars were already gone); queue-finished message via notify. 99 pytest tests pass (4 new). Not checked visually in the running app.",
       "depends_on": [
         "youtube-downloader-UI3"
       ],
@@ -80,7 +80,7 @@
         "src/widgets/downloads/*",
         "src/utils/format.py"
       ],
-      "done": null
+      "done": "2026-12-08T11:07:34"
     },
     {
       "id": "youtube-downloader-UI5",

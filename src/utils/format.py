@@ -22,16 +22,3 @@ def format_button_transparent(button):
     button.setWindowOpacity(0.0)
     button.setStyleSheet("QPushButton {border: 0px solid #ffffff;}")
     return button
-
-def format_loading_bar(bar, height: int = 26, width: int = 52):
-    bar.setMinimum(0)
-    bar.setMaximum(100)
-    bar.setValue(0)
-    bar.setTextVisible(False)
-    bar.setMinimumHeight(height)
-    bar.setFixedWidth(width)
-    #bar.setStyleSheet("QProgressBar {border: 1px solid #ffffff; border-radius: 5px; text-align: right;}")
-    #bar.setStyleSheet("QProgressBar::chunk {background-color: #000000; width: 10px;}")
-    bar.setAlignment(QtCore.Qt.AlignCenter)
-
-    return bar

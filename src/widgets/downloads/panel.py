@@ -1,8 +1,8 @@
 """DownloadsPanel: the left panel of the app (docs/ui-redesign.md, 'Target layout').
 
 Action bar (what the browser shows and the actions that fit it), the queue as a QueueView
-with the QueueDelegate rows, and a small footer to start or pause the queue (UI4 turns it
-into the full footer). Everything goes through the QueueManager.
+with the QueueDelegate rows (filtered by status), and the footer: overall progress bar with
+text, Start / Pause, Stop and Clear finished. Everything goes through the QueueManager.
 """
 from __future__ import annotations
 
@@ -13,13 +13,14 @@ import sys
 
 from PySide6.QtCore import QThreadPool, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMenu, QProgressBar, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QMenu, QProgressBar, QPushButton, QVBoxLayout
 
-from downloads.progress import CANCELLED, DONE, FAILED, PAUSED
+from downloads.progress import (CANCELLED, DONE, FAILED, PAUSED, format_bytes, format_duration)
 from downloads.queue import QueueManager
 from utils.thread import Worker
 from widgets.downloads.action_bar import ActionBar
 from widgets.downloads.delegate import RowColors
+from widgets.downloads.filter import FILTERS, StatusFilterModel
 from widgets.downloads.page import BLANK, PLAYLIST, PageInfo, classify_page, urls_from_text
 from widgets.downloads.rows import (CANCEL, COPY_URL, DOWNLOAD_NOW, MOVE_DOWN, MOVE_UP, OPEN_FILE, OPEN_FOLDER,
                                     OPEN_PAGE, PAUSE, REMOVE, RESUME, RETRY, action_label, menu_actions)
@@ -60,8 +61,15 @@ class DownloadsPanel(QFrame):
         self.action_bar = ActionBar()
         self.queue_label = QLabel("Queue")
         self.queue_label.setObjectName("queue_label")
+        self.filter_box = QComboBox()
+        self.filter_box.setObjectName("queue_filter")
+        for key, label in FILTERS:
+            self.filter_box.addItem(label, key)
+        self.filter_box.setToolTip("Show only the items with this status")
+        self.proxy = StatusFilterModel(self)
+        self.proxy.setSourceModel(manager.model)
         self.view = QueueView()
-        self.view.setModel(manager.model)
+        self.view.setModel(self.proxy)
         self.overall_bar = QProgressBar()
         self.overall_bar.setObjectName("overall_bar")
         self.overall_bar.setRange(0, 100)
@@ -69,17 +77,36 @@ class DownloadsPanel(QFrame):
         self.start_button = QPushButton("Start queue")
         self.start_button.setObjectName("start_queue_button")
         self.start_button.setMinimumHeight(28)
+        self.stop_button = QPushButton("Stop")
+        self.stop_button.setObjectName("stop_queue_button")
+        self.stop_button.setMinimumHeight(28)
+        self.stop_button.setToolTip("Stop the queue; the running item goes back to waiting")
+        self.clear_button = QPushButton("Clear finished")
+        self.clear_button.setObjectName("clear_finished_button")
+        self.clear_button.setMinimumHeight(28)
+        self.clear_button.setToolTip("Remove the finished items from the queue (files stay)")
 
-        footer = QHBoxLayout()
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(6)
+        header.addWidget(self.queue_label, 1)
+        header.addWidget(self.filter_box)
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(6, 0, 6, 0)
+        buttons.setSpacing(6)
+        buttons.addWidget(self.start_button, 1)
+        buttons.addWidget(self.stop_button)
+        buttons.addWidget(self.clear_button)
+        footer = QVBoxLayout()
         footer.setContentsMargins(6, 0, 6, 0)
         footer.setSpacing(6)
-        footer.addWidget(self.overall_bar, 1)
-        footer.addWidget(self.start_button)
+        footer.addWidget(self.overall_bar)
+        footer.addLayout(buttons)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 6)
         layout.setSpacing(6)
         layout.addWidget(self.action_bar)
-        layout.addWidget(self.queue_label)
+        layout.addLayout(header)
         layout.addWidget(self.view, 1)
         layout.addLayout(footer)
 
@@ -89,14 +116,20 @@ class DownloadsPanel(QFrame):
         self.view.delegate.action_clicked.connect(lambda action, item_id: self.run_action(action, [item_id]))
         self.view.remove_requested.connect(lambda ids: self.run_action(REMOVE, ids))
         self.view.paste_requested.connect(self.paste)
-        self.view.move_requested.connect(self.manager.move_items)
+        self.view.move_requested.connect(self._move_items)
         self.view.text_dropped.connect(self.add_text)
         self.view.customContextMenuRequested.connect(self._context_menu)
         self.view.doubleClicked.connect(self._double_clicked)
         self.start_button.clicked.connect(self.toggle_queue)
+        self.stop_button.clicked.connect(self.stop_queue)
+        self.clear_button.clicked.connect(self.clear_finished)
+        self.filter_box.currentIndexChanged.connect(lambda index: self.set_filter(self.filter_box.itemData(index)))
         manager.status_changed.connect(self._status_changed)
         manager.item_progress.connect(self._progress)
         manager.running_changed.connect(lambda running: self._refresh_footer())
+        self.proxy.rowsInserted.connect(self._queue_changed)
+        self.proxy.rowsRemoved.connect(self._queue_changed)
+        self.proxy.modelReset.connect(self._queue_changed)
         manager.queue_finished.connect(self._queue_finished)
         model = manager.model
         for signal in (model.rowsInserted, model.rowsRemoved, model.rowsMoved, model.modelReset):
@@ -342,6 +375,25 @@ class DownloadsPanel(QFrame):
         return menu
 
     # -- queue state -------------------------------------------------------------------
+    def set_filter(self, mode: str) -> None:
+        """Show only the items of one status group ('all', 'active', 'failed', 'done')."""
+        self.proxy.set_mode(mode)
+        index = self.filter_box.findData(self.proxy.mode)
+        if index != self.filter_box.currentIndex():
+            self.filter_box.setCurrentIndex(index)
+        self._queue_changed()
+
+    def _move_items(self, item_ids, proxy_row: int) -> None:
+        self.manager.move_items(item_ids, self.proxy.source_row_before(proxy_row))
+
+    def stop_queue(self) -> None:
+        self.manager.stop()
+        self._refresh_footer()
+
+    def clear_finished(self) -> None:
+        removed = self.manager.clear_finished()
+        self._notify(f"{removed} finished removed from the queue" if removed else "No finished items to remove")
+
     def toggle_queue(self) -> None:
         """Start the queue; while it runs, pause it."""
         manager = self.manager
@@ -355,8 +407,9 @@ class DownloadsPanel(QFrame):
 
     def _status_changed(self, item_id: str, status: str) -> None:
         row = self.manager.model.row_of(item_id)
-        if row >= 0:
-            self.view.delegate.sizeHintChanged.emit(self.manager.model.index(row))
+        index = self.proxy.mapFromSource(self.manager.model.index(row)) if row >= 0 else None
+        if index is not None and index.isValid():
+            self.view.delegate.sizeHintChanged.emit(index)
         self.view.refresh_animation()
         self._refresh_footer()
 
@@ -365,18 +418,38 @@ class DownloadsPanel(QFrame):
         self._refresh_footer()
 
     def _queue_changed(self, *args) -> None:
-        count = self.manager.model.rowCount()
-        self.queue_label.setText(f"Queue ({count})" if count else "Queue is empty")
         self._refresh_footer()
         self._refresh_action_bar()
         self.view.refresh_animation()
 
     def _refresh_footer(self) -> None:
+        counts = self.manager.counts()
+        if counts["total"]:
+            running = counts["downloading"] + counts["processing"]
+            parts = [f"{counts['total']} items"]
+            for number, word in ((counts["done"], "done"), (counts["failed"], "failed"),
+                                 (running, "running"), (counts["waiting"], "waiting"), (counts["paused"], "paused")):
+                if number:
+                    parts.append(f"{number} {word}")
+            self.queue_label.setText("Queue  " + " · ".join(parts))
+        else:
+            self.queue_label.setText("Queue is empty")
         finished, total, percent = self.manager.overall_progress()
         self.overall_bar.setValue(int(percent))
-        self.overall_bar.setFormat(f"{finished}/{total} · {percent:.0f} %" if total else "Nothing to download")
-        self.start_button.setText("Pause queue" if self.manager.running else "Start queue")
-        self.start_button.setEnabled(bool(total) or self.manager.running)
+        text = f"{finished}/{total} · {percent:.0f} %" if total else "Nothing to download"
+        if total and finished < total:
+            left, eta = self.manager.remaining()
+            if left:
+                text += f" · {format_bytes(left)} left"
+            if eta is not None and self.manager.running:
+                text += f" · {format_duration(eta)}"
+        self.overall_bar.setFormat(text)
+        running = self.manager.running
+        counts = self.manager.counts()
+        self.start_button.setText("Pause queue" if running else "Start queue")
+        self.start_button.setEnabled(bool(total) or running)
+        self.stop_button.setEnabled(running or self.manager.current_id is not None)
+        self.clear_button.setEnabled(bool(counts["done"]))
 
     def _queue_finished(self, done: int, failed: int) -> None:
         self._refresh_footer()

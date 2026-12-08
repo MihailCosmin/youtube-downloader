@@ -1,3 +1,49 @@
+-------------------- 08.12.2026 11:07 start -----------------------------
+UI3 is done and pushed in commit `865ebe5`. The downloads panel now has an action bar that follows the browser page and a queue list whose rows show exact progress. One slip: my earlier `git rm` of `src/widgets/left.py` got swept into the separate pushed commit `c78c3c0` for the `claude_answers.md` log. So that one commit on its own doesn't start; `865ebe5`, right after it, fixes it. I didn't rewrite pushed history.
+
+**What changed**
+- **Panel:** a new `src/widgets/downloads/` package replaces `widgets/left.py`, which is deleted.
+- **Action bar:** it shows the title of the browser page and enables only what fits:
+  - **Video:** "Download now" and "Add to queue". The second button turns into a disabled "In the queue" once the video is queued.
+  - **Playlist:** "Add playlist (45)". The playlist is read in the background when the page opens, so the count appears and the add is instant.
+  - **Video inside a playlist:** all three buttons.
+  - **Home, feed, channel or search pages:** none.
+- **Queue rows:**
+  - The title is cut off at the right; the full title, URL and error are in the tooltip.
+  - Each row has a status icon in its status colour.
+  - The running row has a bar with the exact text (`62.4 % · video 1/2`) and a line `30.1 / 48.2 MB · 3.4 MB/s · 0:05 left`. While starting or merging the bar moves without a percent.
+  - Done rows show the size; failed rows show the short error.
+- **Row buttons and menu:**
+  - Hover buttons: pause/cancel, move up, resume, retry, open folder, remove.
+  - The right-click menu also has Copy URL, Open video page, Open file, Show in folder and Paste.
+  - With several rows selected, the menu offers Retry, Remove and Copy for all of them.
+- **Mouse and keys:**
+  - A click only selects (it never removes), and Ctrl/Shift+click select several rows.
+  - Delete removes the selected rows and Ctrl+V pastes links.
+  - Rows can be dragged to reorder them. Links dropped from outside are added.
+  - Pasted playlist links add all their videos.
+- **Main window:** the three old progress bars and their code are gone. A small footer (overall bar plus Start/Pause queue) stands in until UI4 builds the full one.
+- **Other files:**
+  - `src/downloads/queue.py`: support for dragging rows, and `move_items`.
+  - `Dark.qss` / `Light.qss`: the dead rules for the old list are replaced by rules for the panel, including the red `left_widget` background (part of UI6).
+  - `.gitignore`: its `downloads/` rule also hid the new package, so I added an exception.
+  - `setup.py`: lists the new package.
+  - `docs/ui-redesign.md`: has a section on the new files.
+
+**Tests**
+- Two new test files, `tests/test_downloads_page.py` (20 tests) and `tests/test_downloads_panel.py` (15, run without a screen), pass. The whole suite passes: 95 tests.
+- A smoke test of the real main window without a screen worked: a YouTube video page was recognised, pasted links were added, the theme switched and the queue was saved. It used a temporary queue file, so your `src/config/queue.json` was not touched.
+- I rendered the panel to images in Dark and Light and checked them; that caught a caption colour bug, now fixed.
+
+**Not covered**
+- The new rows and buttons haven't been seen in the real window on a screen, and dragging with the real mouse wasn't tried. That is task UI8.
+- While UI5 is open, the panel keeps the old fixed width of 17 % of the screen.
+
+No new tasks were needed: UI4 to UI8 already cover what's left. Temporary renders and smoke-test files on D: were deleted.
+
+No background process, next task can be sent
+-------------------- 08.12.2026 11:07 end -------------------------------
+
 -------------------- 08.12.2026 10:51 start -----------------------------
 UI2 is finished and pushed as `a98873e`. Single videos, playlists and pasted URLs now all go through one download queue, and the queue is saved to `src/config/queue.json` and loaded again at start.
 
