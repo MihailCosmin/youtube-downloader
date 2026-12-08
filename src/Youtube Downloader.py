@@ -300,7 +300,7 @@ class YoutubeDownloader(QMainWindow):
             self.progress_bar = progress_bar
             self.progress_bar.show()
             self.progress_bar.setTextVisible(True)
-            self.progress_bar.setFormat("Download starting...")
+            self.progress_bar.setFormat("Starting...")
             self.progress_bar.setValue(0)
             self._failed_items = 0
             for url in pending:
@@ -336,7 +336,7 @@ class YoutubeDownloader(QMainWindow):
     def _thread_complete(self):
         self.progress_bar.setTextVisible(True)
         if getattr(self, "_worker_failed", False):
-            self.progress_bar.setFormat("Failed - see youtube_downloader.log")
+            self.progress_bar.setFormat("Failed (see log)")
             return
         self.progress_bar.setValue(100)
         if self._failed_items:
@@ -391,7 +391,7 @@ class YoutubeDownloader(QMainWindow):
             self.progress_bar = progress_bar
             self.progress_bar.show()
             self.progress_bar.setTextVisible(True)
-            self.progress_bar.setFormat("Download starting...")
+            self.progress_bar.setFormat("Starting...")
             self.progress_bar.setValue(0)
             self.worker = Worker(
                 self.ydl.download_video,
@@ -419,7 +419,7 @@ class YoutubeDownloader(QMainWindow):
             self.progress_bar = progress_bar
             self.progress_bar.show()
             self.progress_bar.setTextVisible(True)
-            self.progress_bar.setFormat("Reading playlist...")
+            self.progress_bar.setFormat("Reading...")
             self.progress_bar.setValue(0)
             self._worker_failed = False
             self.playlist_worker = Worker(
@@ -439,13 +439,13 @@ class YoutubeDownloader(QMainWindow):
         added = self.left_widget.add_entries_to_queue(entries)
         self.progress_bar.setTextVisible(True)
         self.progress_bar.setValue(100)
-        self.progress_bar.setFormat(f"{added} added to the queue")
+        self.progress_bar.setFormat(f"{added} added")
         self.bubble.setText(f"{added} of {len(entries)} playlist videos added to the queue")
         self.bubble.show()
 
     def _playlist_failed(self, error):
         self.progress_bar.setTextVisible(True)
-        self.progress_bar.setFormat("Failed - see youtube_downloader.log")
+        self.progress_bar.setFormat("Failed (see log)")
 
     def _get_current_url(self):
         return self.webview.url().toString().strip()
