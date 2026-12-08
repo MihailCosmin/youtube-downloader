@@ -19,7 +19,7 @@ from downloads.progress import (CANCELLED, DONE, FAILED, PAUSED, format_bytes, f
 from downloads.queue import QueueManager
 from themes.theme import menu_qss
 from utils.thread import Worker
-from widgets.downloads.action_bar import ActionBar
+from widgets.downloads.action_bar import ActionBar, ElidedLabel
 from widgets.downloads.delegate import RowColors
 from widgets.downloads.filter import FILTERS, StatusFilterModel
 from widgets.downloads.page import BLANK, PLAYLIST, PageInfo, classify_page, urls_from_text
@@ -60,7 +60,7 @@ class DownloadsPanel(QFrame):
         self._prefetch.timeout.connect(self._prefetch_playlist)
 
         self.action_bar = ActionBar()
-        self.queue_label = QLabel("Queue")
+        self.queue_label = ElidedLabel("Queue")  # elided, full text in the tooltip: the combo beside it never hides text
         self.queue_label.setObjectName("queue_label")
         self.filter_box = QComboBox()
         self.filter_box.setObjectName("queue_filter")
@@ -423,9 +423,9 @@ class DownloadsPanel(QFrame):
                                  (running, "running"), (counts["waiting"], "waiting"), (counts["paused"], "paused")):
                 if number:
                     parts.append(f"{number} {word}")
-            self.queue_label.setText("Queue  " + " · ".join(parts))
+            self.queue_label.set_full_text("Queue  " + " · ".join(parts))
         else:
-            self.queue_label.setText("Queue is empty")
+            self.queue_label.set_full_text("Queue is empty")
         finished, total, percent = self.manager.overall_progress()
         self.overall_bar.setValue(int(percent))
         text = f"{finished}/{total} · {percent:.0f} %" if total else "Nothing to download"

@@ -139,17 +139,28 @@
     {
       "id": "youtube-downloader-UI8",
       "section": "validation",
-      "status": "todo",
+      "status": "done",
       "group": "UI redesign",
       "model": "sonnet",
       "effort": "high",
       "short": "Test the redesigned UI: pytest-qt for model/delegate, visual test of the whole flow",
-      "details": "pytest-qt tests for QueueModel, QueueManager (fake downloader) and the delegate text (elision, progress text). Visual test with the visual-testing skill (AutoMonkey): 45-video playlist, single video, a failing item, pause/resume/cancel/retry, reorder, paste URLs, resize window and splitter, Dark/Light with two accents, restart with a saved queue; check that no text is clipped and the progress text is exact. Test temp folders under D:\\ClaudeTemp\\youtube-downloader. Depends on UI4, UI5 and UI6.",
+      "details": "pytest-qt tests for QueueModel, QueueManager (fake downloader) and the delegate text (elision, progress text). Visual test with the visual-testing skill (AutoMonkey): 45-video playlist, single video, a failing item, pause/resume/cancel/retry, reorder, paste URLs, resize window and splitter, Dark/Light with two accents, restart with a saved queue; check that no text is clipped and the progress text is exact. Test temp folders under D:\\ClaudeTemp\\youtube-downloader. Depends on UI4, UI5 and UI6. Done 08.12.2026: pytest-qt added (requirements-dev.txt); tests/test_queue_ui.py (29 tests: model signals, manager with fake downloader, delegate text and pixels: exact progress text not elided at 300/400/700 px with and without thumbnails, title elision, gap before hover buttons, no paint in row padding, both themes) and tests/test_visual_flow.py (whole flow in the real panel + splitter with 13 screenshots in D:ClaudeTempyoutube-downloader\u000bisual, looked at); 171 tests pass. Found and fixed: queue label cut by the filter box at 300 px (ElidedLabel), scrollbar drawn as empty boxes (template.qss), blurred row separator. Fonts: offscreen has none, conftest sets QT_QPA_FONTDIR. Not done: real mouse/keyboard run with AutoMonkey (MCP not available) and real YouTube/yt-dlp: see youtube-downloader-N2.",
       "depends_on": [
         "youtube-downloader-UI4",
         "youtube-downloader-UI5",
         "youtube-downloader-UI6"
       ],
+      "done": "2026-12-08T11:25:09"
+    },
+    {
+      "id": "youtube-downloader-N2",
+      "section": "validation",
+      "status": "todo",
+      "group": "",
+      "model": "sonnet",
+      "effort": "medium",
+      "short": "Run the redesigned UI on a real screen with AutoMonkey and a real YouTube playlist",
+      "details": "Continues youtube-downloader-UI8. UI8 tested the flow with pytest-qt and scripted screenshots (fake downloader, stand-in browser). Left: real mouse and keyboard run with the visual-testing skill (AutoMonkey MCP, not available in the UI8 session) on the real app: the real YouTube page, a real 45-video playlist, real yt-dlp downloads with video+audio merge, thumbnails from i.ytimg.com, window drag-resize and splitter drag, Dark/Light with two accents, restart with a saved queue. Check no text is clipped and the progress text matches yt-dlp. Test temp folders under D:\\ClaudeTemp\\youtube-downloader.",
       "done": null
     },
     {

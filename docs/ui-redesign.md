@@ -139,3 +139,23 @@ opens the file. The QMenu stylesheet comes from the palette (`themes.theme.menu_
 6. UI6 theme tokens, in-memory accent and icons
 7. UI7 thumbnails (optional)
 8. UI8 tests (pytest for progress, pytest-qt for model/delegate) and a visual test of the whole flow
+
+## UI8 test (08.12.2026)
+
+- `tests/test_queue_ui.py` (pytest-qt, `qtbot`): `QueueModel` signals (insert, change, move, remove, reset), `QueueManager` with the
+  fake downloader (status order, clean short error, progress reaching the row text, cancel + retry), `QueueDelegate` (size hint,
+  exact progress text not elided at 300 / 400 / 700 px, with and without the 64 px thumbnail, title elided at the right and a gap
+  before the hover buttons, nothing painted in the row padding in both themes, press and release on different buttons does not
+  fire), the queue label elided at 300 px.
+- `tests/test_visual_flow.py`: one window (real `DownloadsPanel` in the real `PanelSplitter`, app stylesheet, fake downloader):
+  home page, 45-video playlist, single video, failing item, pause / resume / cancel / retry with the row buttons, reorder, Ctrl+V
+  paste, window and splitter resize (300 / 400 / 520 px), Dark and Light with four accents, restart with the saved queue. Every
+  step is checked in text and pixels and saved as a screenshot in `D:\ClaudeTemp\youtube-downloader\visual\` (`$VISUAL_DIR`).
+- The offscreen Qt plugin has no fonts, so every text width is wrong; `tests/conftest.py` points `QT_QPA_FONTDIR` at
+  `C:\Windows\Fonts` and the Qt tests use Segoe UI 9 pt (the Windows default).
+- Run: `D:\ClaudeData\youtube-downloader\venv\Scripts\python -m pytest tests` (needs `pip install -r requirements-dev.txt`).
+- Found and fixed: the queue label (`Queue  48 items · 5 done · 1 failed · 1 running · 41 waiting`) was cut by the filter box at
+  300 px (now `ElidedLabel`, full text in the tooltip); the vertical scrollbar was drawn as an empty box with two blank squares
+  (the template styled `QScrollBar` without its sub-controls; now handle only); the row separator was a blurred two-pixel line.
+- Not done: driving the real mouse and keyboard with AutoMonkey (the MCP is not available in this session) and the real
+  YouTube page / yt-dlp download.

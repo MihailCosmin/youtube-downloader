@@ -346,11 +346,11 @@ def test_footer_text_counts_and_clear_finished(env):
     panel = env.panel
     env.manager.add(yt(1), "one")
     env.manager.add(yt(2) + "&fail", "two")
-    assert "2 items" in panel.queue_label.text() and "2 waiting" in panel.queue_label.text()
+    assert "2 items" in panel.queue_label.full_text() and "2 waiting" in panel.queue_label.full_text()
     assert not panel.clear_button.isEnabled() and not panel.stop_button.isEnabled()
     panel.start_button.click()
     wait_until(lambda: not env.manager.running)
-    text = panel.queue_label.text()
+    text = panel.queue_label.full_text()
     assert "1 done" in text and "1 failed" in text
     assert panel.overall_bar.text().startswith("2/2 · 100 %")
     assert panel.clear_button.isEnabled()

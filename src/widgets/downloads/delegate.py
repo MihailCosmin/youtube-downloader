@@ -150,7 +150,7 @@ class QueueDelegate(QStyledItemDelegate):
         elif self._hovered(option):
             painter.fillRect(rect, colors.hover)
         painter.setPen(QPen(colors.separator, 1))
-        painter.drawLine(rect.left() + PAD_X, rect.bottom(), rect.right() - PAD_X, rect.bottom())
+        painter.drawLine(QPointF(rect.left() + PAD_X, rect.bottom() + 0.5), QPointF(rect.right() - PAD_X + 1, rect.bottom() + 0.5))  # one crisp pixel row
 
         title_h = self._title_height(option)
         line_h = self._line_height(option)

@@ -11,6 +11,9 @@ import pytest
 SRC = Path(__file__).resolve().parent.parent / "src"
 sys.path.insert(0, str(SRC))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # Qt tests need no screen
+# The offscreen plugin has no fonts of its own (every text width would be wrong); use the system ones.
+if os.name == "nt" and Path("C:/Windows/Fonts").is_dir():
+    os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
 
 CLIP_SIZE = 3 * 1024 * 1024
 

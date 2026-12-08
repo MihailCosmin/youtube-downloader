@@ -240,20 +240,41 @@ QToolTip {
 	color: {text};
 }
 
-QScrollBar {
+QScrollBar:vertical {
 	background-color: {surface};
-	border: 1px solid {border_soft};
+	border: none;
+	width: 12px;
+	margin: 0;
 }
-
-/* QScrollBar::handle:hover {
-	background-color: {accent};
-} */
-
-QScrollBar::up-arrow:hover {
+QScrollBar:horizontal {
+	background-color: {surface};
+	border: none;
+	height: 12px;
+	margin: 0;
+}
+QScrollBar::handle:vertical {
+	background-color: {bar};
+	border-radius: 4px;
+	margin: 2px;
+	min-height: 28px;
+}
+QScrollBar::handle:horizontal {
+	background-color: {bar};
+	border-radius: 4px;
+	margin: 2px;
+	min-width: 28px;
+}
+QScrollBar::handle:hover {
 	background-color: {accent};
 }
-QScrollBar::down-arrow:hover {
-	background-color: {accent};
+QScrollBar::add-line, QScrollBar::sub-line {
+	width: 0;
+	height: 0;
+	border: none;
+	background: none;
+}
+QScrollBar::add-page, QScrollBar::sub-page {
+	background: none;
 }
 QListWidget#preset_list {
 	background-color: {surface};
