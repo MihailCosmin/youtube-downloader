@@ -1,3 +1,20 @@
+-------------------- 08.12.2026 11:12 start -----------------------------
+UI4 is finished and pushed to `main`. All 99 pytest tests pass, including 4 new ones for the footer and filter. I haven't run the app to check the layout by eye.
+
+- **Footer:** the overall bar now reads like `10/25 · 41 % · 1.2 GB left · ~6 min`. Below it are Start/Pause, Stop and Clear finished.
+- **Bytes left and time:** the "left" figure counts only items whose size is known yet. The time estimate is based on the speed of the running item and shows only while the queue runs.
+- **Counts line:** the queue header now reads like `Queue  25 items · 9 done · 1 failed · 15 waiting`.
+- **Filter:** a drop-down next to the header shows All, Active, Failed or Done (Failed also includes cancelled items). Drag-reorder still works while a filter is on.
+- **Queue-finished message:** it still reads `Queue finished: N done, M failed`, shown through the existing bubble.
+- **Old progress bars:** they were already gone, so I only deleted the unused `format_loading_bar` from `src/utils/format.py`.
+
+I committed `tasklist.json` and the `claude_answers.md` reply log, which were uncommitted. UI4 is marked done with a dated note. My first push had an unescaped quote in that note that broke `tasklist.json`. A follow-up commit fixed it, and `tasklist-check.js` now prints `ok`.
+
+This machine's Python had no PySide6 or yt-dlp. I ran the tests with PySide6 from `D:\ClaudeData\forceXML\pydeps` and yt-dlp installed to `D:\ClaudeData\youtube-downloader\pydeps`, both under `D:`.
+
+No background process, next task can be sent
+-------------------- 08.12.2026 11:12 end -------------------------------
+
 -------------------- 08.12.2026 11:07 start -----------------------------
 UI3 is done and pushed in commit `865ebe5`. The downloads panel now has an action bar that follows the browser page and a queue list whose rows show exact progress. One slip: my earlier `git rm` of `src/widgets/left.py` got swept into the separate pushed commit `c78c3c0` for the `claude_answers.md` log. So that one commit on its own doesn't start; `865ebe5`, right after it, fixes it. I didn't rewrite pushed history.
 
