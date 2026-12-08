@@ -27,6 +27,10 @@ class WorkerSignals(QObject):
     progress
         int indicating % progress
 
+    item_progress
+        (item id, state dict) with the DownloadItem progress fields
+        (downloads/progress.py); YoutubeDLP.download_video throttles it to ~10/s per item
+
     '''
     finished = Signal()
     error = Signal(tuple)
@@ -34,6 +38,7 @@ class WorkerSignals(QObject):
     console = Signal(str)
     progress = Signal(int)
     status = Signal(str, str)  # (item id, status)
+    item_progress = Signal(str, object)  # (item id, state dict)
 
 class Worker(QRunnable):
     '''
@@ -57,13 +62,11 @@ class Worker(QRunnable):
         super().__init__()
 
         # Store constructor arguments (re-used for processing)
-        console = True if kwargs['console'] is True else False
-        progress = True if kwargs['progress'] is True else False
-    
+        console = kwargs.pop('console', False) is True
+        progress = kwargs.pop('progress', False) is True
         status = kwargs.pop('status', False) is True
-        del kwargs['console']
-        del kwargs['progress']
-    
+        item_progress = kwargs.pop('item_progress', False) is True
+
         self.fn = fn
         self.args = args
         self.kwargs = kwargs
@@ -75,6 +78,8 @@ class Worker(QRunnable):
             self.kwargs['progress_callback_console'] = self.signals.console
         if status:
             self.kwargs['status_callback'] = self.signals.status
+        if item_progress:
+            self.kwargs['item_progress_callback'] = self.signals.item_progress
 
     @Slot()
     def run(self):

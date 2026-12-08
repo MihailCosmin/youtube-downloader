@@ -5,20 +5,26 @@
     "main": "Main Work",
     "rework": "Rework",
     "validation": "Validation",
+    "release": "Release",
     "human": "Human"
   },
   "tasks": [
     {
       "id": "youtube-downloader-UI1",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "UI redesign",
       "model": "opus",
       "effort": "high",
       "short": "Download engine: structured per-item progress (bytes, speed, ETA, stage), cancel",
-      "details": "See docs/ui-redesign.md, 'Progress model'. New src/downloads/progress.py: DownloadItem dataclass and a pure function that turns yt-dlp progress-hook and postprocessor-hook dicts into item state: combined percent over requested_formats (weighted by filesize/filesize_approx, equal weights without sizes), fragment_index/fragment_count fallback, stage (video 1/2, audio 2/2, merging, converting), speed, eta, downloaded/total bytes. YoutubeDLP.download_video takes a callback that receives (item_id, dict) instead of an int; postprocessor_hooks added; a cancel flag checked in the hook raises yt_dlp.utils.DownloadCancelled. Worker signal for structured progress, throttled to ~10/s per item. pytest unit tests for progress.py with recorded hook dicts (video+audio merge, single stream, HLS fragments, unknown size, audio extraction).",
-      "touches": ["src/downloads/*", "src/ytb/youtube.py", "src/utils/thread.py", "tests/*"],
-      "done": null
+      "details": "See docs/ui-redesign.md, 'Progress model'. New src/downloads/progress.py: DownloadItem dataclass and a pure function that turns yt-dlp progress-hook and postprocessor-hook dicts into item state: combined percent over requested_formats (weighted by filesize/filesize_approx, equal weights without sizes), fragment_index/fragment_count fallback, stage (video 1/2, audio 2/2, merging, converting), speed, eta, downloaded/total bytes. YoutubeDLP.download_video takes a callback that receives (item_id, dict) instead of an int; postprocessor_hooks added; a cancel flag checked in the hook raises yt_dlp.utils.DownloadCancelled. Worker signal for structured progress, throttled to ~10/s per item. pytest unit tests for progress.py with recorded hook dicts (video+audio merge, single stream, HLS fragments, unknown size, audio extraction). Done 08.12.2026: src/downloads/progress.py (DownloadItem dataclass with to_dict/from_dict/apply, ProgressTracker turning progress- and postprocessor-hook dicts into one item state: combined percent over requested_formats weighted by filesize/filesize_approx (equal or mean-filled without sizes), fragment fallback, stage video 1/2 / audio 2/2 / merging / converting to <codec>, bytes, speed, overall ETA, percent never goes back within a stream; ProgressThrottle ~10/s per item; text helpers format_bytes/format_speed/format_eta/progress_text/short_error). ytb/youtube.py: download_video(url, progress_callback, item_id, cancel_event) calls callback(item_id, state) or signal.emit, before_dl ProgressPlanPP gives the stream plan, postprocessor_hooks and post_hooks (final path), cancel flag / cancel() raises DownloadCancelled keeping the .part file, failures send status failed with the short error, returns the final state. utils/thread.py: Worker item_progress signal (str, object). Youtube Downloader.py: single video and queue use it (bar shows exact 62.4 % or the stage, tooltip has MB/speed/ETA). tests/test_progress.py + tests/test_download_video.py (local HTTP server: progress, cancel keeps .part, cancel(), 404 failure): 33 passed; real YouTube video+audio download checked (video 1/2 -> audio 2/2 -> merging -> done, one 0-100 % run); offscreen Qt check of the signal and bar slot.",
+      "touches": [
+        "src/downloads/*",
+        "src/ytb/youtube.py",
+        "src/utils/thread.py",
+        "tests/*"
+      ],
+      "done": "2026-12-08T10:30:04"
     },
     {
       "id": "youtube-downloader-UI2",
@@ -29,8 +35,14 @@
       "effort": "high",
       "short": "Queue manager + QueueModel; single video goes through the queue; queue saved to queue.json",
       "details": "See docs/ui-redesign.md. QueueManager (QObject, GUI thread) owns the DownloadItems and runs them one at a time on the thread pool; start, pause (cancel keeping .part), resume, stop, retry, remove, move. QueueModel (QAbstractListModel) with roles for every DownloadItem field. 'Download Current Video' adds the video at the top of the queue and starts it; 'Download Playlist' fills the queue (as now). Replace self.queue / self.queue_status in 'Youtube Downloader.py'. Persist to src/config/queue.json and restore at start (downloading -> waiting). Depends on UI1.",
-      "depends_on": ["youtube-downloader-UI1"],
-      "touches": ["src/downloads/*", "src/Youtube Downloader.py", "src/widgets/left.py"],
+      "depends_on": [
+        "youtube-downloader-UI1"
+      ],
+      "touches": [
+        "src/downloads/*",
+        "src/Youtube Downloader.py",
+        "src/widgets/left.py"
+      ],
       "done": null
     },
     {
@@ -42,8 +54,14 @@
       "effort": "high",
       "short": "Downloads panel: context-aware action bar, QListView + delegate rows with exact progress",
       "details": "See docs/ui-redesign.md, 'Target layout'. Replace LeftWidget (QPushButton per item) with a DownloadsPanel: action bar showing the current page title and enabling only fitting actions (Download now / Add to queue / Add playlist with count); QListView on QueueModel with a custom delegate: title elided right (full title + URL in tooltip), status icon/colour, progress bar with '62.4 %', 'MB / MB · speed · ETA' and stage for the running item, size + open-folder for done, short error + retry for failed. Hover buttons and context menu: pause/cancel, move up/down, retry, remove, copy URL, open in browser, open file/folder. Click selects (never removes); multi-select + Delete; drag reorder; Ctrl+V / context menu paste of URLs. Depends on UI2.",
-      "depends_on": ["youtube-downloader-UI2"],
-      "touches": ["src/widgets/left.py", "src/widgets/downloads/*", "src/Youtube Downloader.py"],
+      "depends_on": [
+        "youtube-downloader-UI2"
+      ],
+      "touches": [
+        "src/widgets/left.py",
+        "src/widgets/downloads/*",
+        "src/Youtube Downloader.py"
+      ],
       "done": null
     },
     {
@@ -55,8 +73,13 @@
       "effort": "medium",
       "short": "Queue footer: overall bar with text, Start/Pause/Stop, Clear finished, status filter",
       "details": "See docs/ui-redesign.md. Footer of the downloads panel: overall progress bar with text '10/25 · 41 % · 1.2 GB left · ~6 min', counts line in the queue header (items, done, failed, waiting), Start / Pause / Stop, Clear finished, filter (all / active / failed / done) via QSortFilterProxyModel. BubbleLabel message when the queue finishes ('done, 1 failed'). Remove the three old progress bars and utils/format.format_loading_bar. Depends on UI3.",
-      "depends_on": ["youtube-downloader-UI3"],
-      "touches": ["src/widgets/downloads/*", "src/utils/format.py"],
+      "depends_on": [
+        "youtube-downloader-UI3"
+      ],
+      "touches": [
+        "src/widgets/downloads/*",
+        "src/utils/format.py"
+      ],
       "done": null
     },
     {
@@ -68,8 +91,14 @@
       "effort": "high",
       "short": "Layout: QSplitter panel/browser, no screen-computed fixed sizes, width saved",
       "details": "See docs/ui-redesign.md, 'Layout and theme'. Replace left_width/right_width (fractions of the primary screen) and the setFixedWidth/setFixedHeight calls in 'Youtube Downloader.py', left.py, settings.py and format.py with a QSplitter (downloads panel default 400 px, min 300) and layouts with stretch; save the panel width in config.json. Rework toggle_downloads / toggle_settings / _restore_youtube1/2 to show/hide the panel (animation optional) without fixing the webview width. Settings page keeps working at any window size. Depends on UI3.",
-      "depends_on": ["youtube-downloader-UI3"],
-      "touches": ["src/Youtube Downloader.py", "src/widgets/*.py", "src/utils/format.py"],
+      "depends_on": [
+        "youtube-downloader-UI3"
+      ],
+      "touches": [
+        "src/Youtube Downloader.py",
+        "src/widgets/*.py",
+        "src/utils/format.py"
+      ],
       "done": null
     },
     {
@@ -81,7 +110,12 @@
       "effort": "medium",
       "short": "Theme: QSS template with tokens, accent and icon tint in memory (no file rewrites)",
       "details": "See docs/ui-redesign.md, 'Layout and theme'. One QSS template with tokens ({bg}, {surface}, {text}, {muted}, {accent}) rendered in memory for Dark and Light; change_accent no longer writes src/themes/*.qss or src/images/icons/*_hover.svg (it breaks the frozen exe); icons tinted in memory (QSvgRenderer -> QPixmap -> QIcon). Context menus and the queue delegate use the same palette (remove the inline QMenu stylesheets in left.py). Remove the red left_widget background in Dark.qss. Check both themes with every accent.",
-      "touches": ["src/themes/*", "src/Youtube Downloader.py", "src/widgets/*", "src/images/icons/*"],
+      "touches": [
+        "src/themes/*",
+        "src/Youtube Downloader.py",
+        "src/widgets/*",
+        "src/images/icons/*"
+      ],
       "done": null
     },
     {
@@ -93,8 +127,13 @@
       "effort": "medium",
       "short": "Queue rows: video thumbnails, loaded async and cached on disk",
       "details": "Optional part of the UI redesign (docs/ui-redesign.md). Thumbnail per queue row from https://i.ytimg.com/vi/<id>/mqdefault.jpg via QNetworkAccessManager, cached under src/config/thumbs (or the app data folder), placeholder while loading, shown by the delegate. Depends on UI3.",
-      "depends_on": ["youtube-downloader-UI3"],
-      "touches": ["src/widgets/downloads/*", "src/downloads/*"],
+      "depends_on": [
+        "youtube-downloader-UI3"
+      ],
+      "touches": [
+        "src/widgets/downloads/*",
+        "src/downloads/*"
+      ],
       "done": null
     },
     {
@@ -106,7 +145,22 @@
       "effort": "high",
       "short": "Test the redesigned UI: pytest-qt for model/delegate, visual test of the whole flow",
       "details": "pytest-qt tests for QueueModel, QueueManager (fake downloader) and the delegate text (elision, progress text). Visual test with the visual-testing skill (AutoMonkey): 45-video playlist, single video, a failing item, pause/resume/cancel/retry, reorder, paste URLs, resize window and splitter, Dark/Light with two accents, restart with a saved queue; check that no text is clipped and the progress text is exact. Test temp folders under D:\\ClaudeTemp\\youtube-downloader. Depends on UI4, UI5 and UI6.",
-      "depends_on": ["youtube-downloader-UI4", "youtube-downloader-UI5", "youtube-downloader-UI6"],
+      "depends_on": [
+        "youtube-downloader-UI4",
+        "youtube-downloader-UI5",
+        "youtube-downloader-UI6"
+      ],
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-N1",
+      "section": "rework",
+      "status": "todo",
+      "group": "",
+      "model": "sonnet",
+      "effort": "medium",
+      "short": "yt-dlp JS challenge solver: ship deno or enable remote components so no YouTube formats go missing",
+      "details": "Seen while testing UI1 (08.12.2026): yt-dlp 2026.12.06 warns '[youtube] n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script' and '[jsc] Remote components challenge solver script (deno) and NPM package were skipped' (https://github.com/yt-dlp/yt-dlp/wiki/EJS). Options: bundle deno.exe in src/3rd next to ffmpeg and pass js_runtimes, or enable remote_components ejs:github; check the frozen exe too; surface the warning in the log/GUI instead of stderr.",
       "done": null
     }
   ]

@@ -2,15 +2,39 @@ from os.path import join
 from os.path import isfile
 from os.path import abspath
 from os.path import expanduser
+from os.path import getsize
 
 import logging
+import threading
 
 import yt_dlp
+from yt_dlp.postprocessor import PostProcessor
+from yt_dlp.utils import DownloadCancelled
+from yt_dlp.utils import DownloadError
 
+from downloads.progress import PLAN_PP_KEY
+from downloads.progress import ProgressThrottle
+from downloads.progress import ProgressTracker
 from utils.log import YtdlpLogger
 from ytb.presets import FLAT, PRESET_KEYS, DEFAULT_PRESET
 
 log = logging.getLogger("ytdl.youtube")
+
+
+class ProgressPlanPP(PostProcessor):
+    """before_dl postprocessor: gives the tracker the requested formats (and their sizes)
+    before the streams are downloaded; the progress hooks only see one stream at a time."""
+
+    def __init__(self, tracker):
+        super().__init__(None)
+        self._tracker = tracker
+
+    def run(self, info):
+        self._tracker.set_plan(info)
+        return [], info
+
+
+assert ProgressPlanPP.pp_key() == PLAN_PP_KEY
 
 class YoutubeDLP():
     """YoutubeDLP
@@ -27,8 +51,8 @@ class YoutubeDLP():
         }
         self.ydl = yt_dlp.YoutubeDL(self.dl_ops)
         self.ydl2 = yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'logger': YtdlpLogger()})
-        self.progress_callback = None
-        self.emit_bool = None
+        self.progress_interval = 0.1  # seconds between two progress updates of an item
+        self._cancel_event = None
 
     def _set_dl_ops(self, dl_ops):
         for key in dl_ops:
@@ -55,31 +79,90 @@ class YoutubeDLP():
             opts['postprocessors'] = list(opts.get('postprocessors', [])) + [pp]
         return opts
 
-    def download_video(self, url, progress_callback=None):
-        self.progress_callback = progress_callback
-        self.emit_bool = True
+    def download_video(self, url, progress_callback=None, item_id=None, cancel_event=None):
+        """Download one video.
 
-        def my_hook(dictionary):
-            log.debug("progress: %s", {k: dictionary.get(k) for k in ('status', 'filename', 'downloaded_bytes', 'total_bytes', 'total_bytes_estimate')})
-            if self.emit_bool:
-                total = dictionary.get('total_bytes') or dictionary.get('total_bytes_estimate')
-                if dictionary['status'] == 'downloading' and self.progress_callback is not None and total:
-                    self.progress_callback.emit(
-                        min(round(float(dictionary['downloaded_bytes']) / float(total) * 100, 1), 100)
-                    )
-            if dictionary['status'] == 'finished':
-                self.emit_bool = False
+        progress_callback is called as progress_callback(item_id, state), or is a Qt signal
+        whose emit(item_id, state) is called; state is a dict with the DownloadItem progress
+        fields (downloads/progress.py), sent at most ~10 times a second, and always when the
+        status or stage changes. item_id defaults to the URL.
+        Setting cancel_event (or calling cancel()) stops the download at the next progress
+        update: the .part file stays, so downloading again resumes it.
+        Returns the final state; raises yt_dlp.utils.DownloadCancelled when cancelled and
+        the yt-dlp error when the download failed (the state sent last says so too).
+        """
+        item_id = url if item_id is None else item_id
+        emit = getattr(progress_callback, 'emit', progress_callback)
+        cancel = cancel_event if cancel_event is not None else threading.Event()
+        self._cancel_event = cancel
 
-        self._set_dl_ops(
-            {
-                'noplaylist': True,
-                'progress_hooks': [my_hook]
-            }
+        opts = self._build_ydl_opts()
+        codec = None
+        if str(self.dl_ops.get('extractaudio', '')).lower() in ('true', '1'):
+            codec = str(self.dl_ops.get('audioformat', 'best'))
+        tracker = ProgressTracker(audio_codec=codec)
+        throttle = ProgressThrottle(self.progress_interval)
+        final = {}
+
+        def send(state, force=False):
+            if emit is not None and throttle.allow(item_id, state, force):
+                emit(item_id, state)
+
+        def progress_hook(hook):
+            if cancel.is_set():
+                raise DownloadCancelled()
+            send(tracker.update(hook), force=hook.get('status') == 'finished')
+
+        def postprocessor_hook(hook):
+            if hook.get('status') != 'started' or hook.get('postprocessor') == PLAN_PP_KEY:
+                return  # only the start of a postprocessor changes the state
+            if cancel.is_set():
+                raise DownloadCancelled()
+            send(tracker.update(hook))
+
+        def post_hook(filepath):
+            final['filepath'] = filepath
+
+        opts.update(
+            noplaylist=True,
+            progress_hooks=[progress_hook],
+            postprocessor_hooks=[postprocessor_hook],
+            post_hooks=[post_hook],
         )
-        self.ydl = yt_dlp.YoutubeDL(self._build_ydl_opts())
-        log.info("download_video %s opts=%s", url, {k: v for k, v in self.dl_ops.items() if k != 'progress_hooks'})
-        self.ydl.download([url])
-        log.info("download_video done %s", url)
+        log.info("download_video %s opts=%s", url, {k: v for k, v in opts.items() if not k.endswith('hooks') and k != 'logger'})
+        send(tracker.start(), force=True)
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                self.ydl = ydl
+                ydl.add_post_processor(ProgressPlanPP(tracker), when='before_dl')
+                retcode = ydl.download([url])
+            if retcode and not cancel.is_set():
+                # with ignoreerrors yt-dlp logs the error and returns 1 instead of raising
+                raise DownloadError("yt-dlp reported an error (see log)")
+            if cancel.is_set():
+                raise DownloadCancelled()
+        except DownloadCancelled:
+            log.info("download_video cancelled %s", url)
+            send(tracker.cancel(), force=True)
+            raise
+        except Exception as exc:
+            if cancel.is_set():
+                log.info("download_video cancelled %s (%s)", url, exc)
+                send(tracker.cancel(), force=True)
+                raise DownloadCancelled() from exc
+            send(tracker.fail(exc), force=True)
+            raise
+        path = final.get('filepath') or tracker.state['filepath']
+        size = getsize(path) if path and isfile(path) else None
+        state = tracker.finish(path, size)
+        send(state, force=True)
+        log.info("download_video done %s -> %s", url, path)
+        return state
+
+    def cancel(self):
+        """Stop the running download_video at its next progress update."""
+        if self._cancel_event is not None:
+            self._cancel_event.set()
 
     def get_playlist_entries(self, url, progress_callback=None):
         """List the videos of a playlist without downloading: [(video_url, title), ...]."""

@@ -70,6 +70,11 @@ Seen in the screenshot of a 45-video playlist and in the code:
   byte total.
 - `postprocessor_hooks` give the `processing` stage (`Merger`, `ExtractAudio`, ...), shown as an indeterminate bar with its name.
 - These rules are a pure function (`progress.py`) with unit tests; the Qt side only displays the result.
+- The progress hook only sees one stream at a time (yt-dlp removes `requested_formats` from the per-stream info), so
+  `ytb/youtube.py` adds a `before_dl` postprocessor (`ProgressPlanPP`) that hands the full info dict to
+  `ProgressTracker.set_plan` before the first byte. `post_hooks` give the final file path.
+- The percent never goes back within a stream (byte estimates jitter); during postprocessing `percent` stays 100 and
+  `status` is `processing`.
 - Signals carry `(item_id, dict)`, throttled to about 10 updates per second per item so the GUI stays smooth.
 - **Cancel / pause**: a flag checked in the progress hook raises `yt_dlp.utils.DownloadCancelled`; pause = cancel and keep the
   `.part` file, resume = download again (yt-dlp continues the `.part`).

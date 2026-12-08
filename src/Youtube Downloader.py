@@ -52,8 +52,12 @@ sys.path.append(exe)
 from utils.log import setup_logging
 setup_logging()
 
+from yt_dlp.utils import DownloadCancelled
+
 from ytb.youtube import YoutubeDLP
 from ytb.presets import DEFAULT_PRESET
+from downloads.progress import format_percent
+from downloads.progress import progress_text
 
 from utils.thread import Worker
 from utils.format import format_loading_bar
@@ -312,9 +316,11 @@ class YoutubeDownloader(QMainWindow):
                 progress=True,
                 console=False,
                 status=True,
+                item_progress=True,
             )
             self.worker.signals.progress.connect(self._progress_bar_update)
             self.worker.signals.status.connect(self.set_queue_status)
+            self.worker.signals.item_progress.connect(self._queue_item_progress_update)
             self._connect_completion(self.worker)
             self.threadpool.start(self.worker)
 
@@ -353,24 +359,28 @@ class YoutubeDownloader(QMainWindow):
                 except ValueError:
                     self.ydl.update_dl_ops(key, value[0])
 
-    def _download_single_queue(self, urls, progress_callback, status_callback):
-        """Download the given queue items one by one, reporting the status of each."""
+    def _download_single_queue(self, urls, progress_callback, status_callback, item_progress_callback):
+        """Download the given queue items one by one, reporting the status and progress of each."""
         log = logging.getLogger("ytdl.queue")
         total = len(urls)
         progress_callback.emit(1)
 
-        class ItemProgress:
-            """Maps the percent of the current item to the percent of the whole queue."""
-            def __init__(self, index):
-                self.index = index
-
-            def emit(self, value):
-                progress_callback.emit(int(((self.index - 1) * 100 + value) / total))
+        def item_progress(index):
+            """Pass the item state on and map its percent to the percent of the whole queue."""
+            def emit(item_id, state):
+                item_progress_callback.emit(item_id, state)
+                if state.get('percent') is not None:
+                    progress_callback.emit(int(((index - 1) * 100 + state['percent']) / total))
+            return emit
 
         for ind, url in enumerate(urls, start=1):
             status_callback.emit(url, "downloading")
             try:
-                self.ydl.download_video(url, ItemProgress(ind))
+                self.ydl.download_video(url, item_progress(ind), item_id=url)
+            except DownloadCancelled:
+                log.info("queue stopped at %s", url)
+                status_callback.emit(url, "cancelled")
+                return
             except Exception:
                 log.exception("queue item failed: %s", url)
                 status_callback.emit(url, "failed")
@@ -378,6 +388,9 @@ class YoutubeDownloader(QMainWindow):
                 status_callback.emit(url, "done")
             progress_callback.emit(int(ind / total * 100))
         progress_callback.emit(100)
+
+    def _download_one(self, url, item_progress_callback):
+        return self.ydl.download_video(url, item_progress_callback, item_id=url)
 
     def _download_single_video(self, progress_bar=None):
         if self.progress_bar is not None:
@@ -394,12 +407,11 @@ class YoutubeDownloader(QMainWindow):
             self.progress_bar.setFormat("Starting...")
             self.progress_bar.setValue(0)
             self.worker = Worker(
-                self.ydl.download_video,
+                self._download_one,
                 url,
-                progress=True,
-                console=False
+                item_progress=True,
             )
-            self.worker.signals.progress.connect(self._progress_bar_update)
+            self.worker.signals.item_progress.connect(self._item_progress_update)
             self._connect_completion(self.worker)
 
             self.threadpool.start(self.worker)
@@ -467,6 +479,31 @@ class YoutubeDownloader(QMainWindow):
             if num == 100:
                 self.progress_bar.setTextVisible(True)
                 self.progress_bar.setFormat("Done")
+
+    @staticmethod
+    def _progress_details(state: dict) -> str:
+        """'62.4 % · video 1/2 · 30.1 / 48.2 MB · 3.4 MB/s · 0:05 left'"""
+        parts = (format_percent(state.get('percent')), state.get('stage'), progress_text(state), state.get('error'))
+        return " · ".join(part for part in parts if part)
+
+    def _item_progress_update(self, item_id: str, state: dict):
+        """Show the state of a single-video download on its bar: exact percent, or the
+        postprocessing stage ('merging'); the details are in the tooltip."""
+        if self.progress_bar is None:
+            return
+        self.progress_bar.setTextVisible(True)
+        if state.get('status') == 'processing':
+            self.progress_bar.setValue(100)
+            self.progress_bar.setFormat(state.get('stage') or "processing")
+        elif state.get('percent') is not None:
+            self.progress_bar.setValue(int(state['percent']))
+            self.progress_bar.setFormat(format_percent(state['percent']))
+        self.progress_bar.setToolTip(self._progress_details(state))
+
+    def _queue_item_progress_update(self, item_id: str, state: dict):
+        """The queue bar shows the whole queue; its tooltip the item being downloaded."""
+        if self.progress_bar is not None:
+            self.progress_bar.setToolTip(f"{item_id}\n{self._progress_details(state)}")
 
     def back_button_clicked(self):
         if self.settings_widget.width() != 0:

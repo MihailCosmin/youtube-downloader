@@ -17,6 +17,18 @@ Dependencies
 * adblockparser
 
 
+Tests
+-----
+
+```
+pip install -r requirements-dev.txt
+python -m pytest tests
+```
+
+`tests/test_progress.py` checks the progress model (`src/downloads/progress.py`) with yt-dlp hook dicts;
+`tests/test_download_video.py` downloads from a local HTTP server (no network needed).
+
+
 Demo
 ----
 
