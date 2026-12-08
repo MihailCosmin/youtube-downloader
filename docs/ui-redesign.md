@@ -118,12 +118,16 @@ opens the file. The QMenu still gets an inline stylesheet (UI6 moves it to the p
 
 ## Layout and theme
 
-- `QSplitter` between the downloads panel and the browser instead of widths computed from the screen size; the panel width is
-  saved in the config. The settings page keeps its place but uses layouts with stretch, not fixed sizes.
+- `QSplitter` between the downloads panel and the browser instead of widths computed from the screen size (`widgets/splitter.py`,
+  `PanelSplitter`): panel default 400 px, minimum 300, the browser (minimum 200) takes the rest and absorbs window resizes. The
+  panel width is saved (debounced, and on close) as `panel_width` in `src/config/config.json`. The rail stays 50 px.
+- The downloads button shows/hides the panel (width kept); the settings button replaces splitter by the settings page
+  (`SettingsPage`, a scroll area around `SettingsWidget`: three columns with equal stretch, editors take the free width, a
+  small window scrolls) and brings back the previous panel state. No animation.
 - Theme: one QSS template with tokens (`{bg}`, `{surface}`, `{text}`, `{muted}`, `{accent}`) rendered in memory for Dark and
   Light. The accent colour no longer rewrites files: SVG icons are tinted in memory (`QSvgRenderer` → `QPixmap` → `QIcon`).
   Context menus and the delegate take their colours from the same palette (no inline stylesheets in `left.py`).
-- `utils/format.py`: `format_loading_bar` is removed (UI4); `format_button` goes with the old UI; sizes and colours come from QSS.
+- `utils/format.py`: `format_loading_bar` is removed (UI4); `format_button` went with the old UI (UI5: `utils/format.py` deleted); sizes and colours come from QSS.
 
 ## Order
 

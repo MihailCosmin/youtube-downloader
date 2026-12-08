@@ -7,13 +7,22 @@ from utils.common import clean_path
 from ytb.presets import PRESETS, FLAT, DEFAULT_PRESET, DEFAULT_VIDEO, DEFAULT_AUDIO, preset_type
 
 
+class SettingsPage(QtWidgets.QScrollArea):
+    """The settings widget in a scroll area: a small window scrolls the page instead of
+    forcing the window wider or clipping it."""
+
+    def __init__(self, settings, parent=None):
+        super().__init__(parent)
+        self.setObjectName(u"settings_page")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QtWidgets.QFrame.NoFrame)
+        self.setWidget(settings)
+
+
 class SettingsWidget(QtWidgets.QWidget):
     def __init__(self, parent=None):
         super().__init__()
         self.parent = parent
-
-        self.setMinimumWidth(0)
-        self.setMaximumWidth(0)
 
         self.settings_layout = QtWidgets.QHBoxLayout()
         self.setLayout(self.settings_layout)
@@ -28,9 +37,10 @@ class SettingsWidget(QtWidgets.QWidget):
         self.settings_layout2 = QtWidgets.QGridLayout()
         self.settings_layout3 = QtWidgets.QGridLayout()
 
-        self.settings_layout.addLayout(self.settings_layout1)
-        self.settings_layout.addLayout(self.settings_layout2)
-        self.settings_layout.addLayout(self.settings_layout3)
+        # three columns that share the width equally, whatever the window size
+        self.settings_layout.addLayout(self.settings_layout1, 1)
+        self.settings_layout.addLayout(self.settings_layout2, 1)
+        self.settings_layout.addLayout(self.settings_layout3, 1)
 
         self.settings_layout.setSpacing(20)
 
@@ -111,12 +121,12 @@ class SettingsWidget(QtWidgets.QWidget):
         )
 
         self.download_location_label = QtWidgets.QLabel("Download Location")
+        self.download_location_label.setWordWrap(True)
         self.download_location_label.setObjectName(u"download_location_label")
         self.download_location = QtWidgets.QLineEdit()
         self.download_location.setObjectName(u"download_location")
 
-        self.download_location.setMinimumWidth(self.settings_widget1_2.width() * 0.55)
-        self.download_location.setMaximumWidth(self.settings_widget1_2.width() * 0.8)
+        self.download_location.setMinimumWidth(self._chars(10))
         self.download_location.setReadOnly(True)
 
         self.download_location_button = QtWidgets.QPushButton(" . . . ")
@@ -125,21 +135,25 @@ class SettingsWidget(QtWidgets.QWidget):
         self.download_location_button.clicked.connect(self._set_download_location)
 
         self.settings_layout1_2.addWidget(self.download_location_label, 2, 0, 1, 2, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
-        self.settings_layout1_2.addWidget(self.download_location, 2, 2, 1, 6, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        self.settings_layout1_2.addWidget(self.download_location, 2, 2, 1, 6, QtCore.Qt.AlignTop)
         self.settings_layout1_2.addWidget(self.download_location_button, 2, 8, 1, 2, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        for column in range(2, 8):  # the path field takes the free width
+            self.settings_layout1_2.setColumnStretch(column, 1)
 
         self._init_basic()
+
+    def _chars(self, count: int) -> int:
+        """Width of `count` average characters of the current font (sizes follow the font, not the screen)."""
+        return self.fontMetrics().averageCharWidth() * count
 
     def _make_scroll(self, widget):
         scroll_area = QtWidgets.QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setWidget(widget)
         scroll_area.setFrameShape(QtWidgets.QFrame.NoFrame)
-        scroll_area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        scroll_area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)  # a small window scrolls instead of clipping
         scroll_area.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
-        scroll_area.setMaximumWidth(self.parent.right_width * 0.333)
-        scroll_area.setMinimumWidth(self.parent.right_width * 0.39)
-        scroll_area.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Expanding)
+        scroll_area.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
         return scroll_area
 
     # ------------------------------------------------------------------ basic
@@ -221,7 +235,6 @@ class SettingsWidget(QtWidgets.QWidget):
         self.youtube_dl_label1 = QtWidgets.QLabel("Advanced - file presets")
         self.settings_widget2_1 = QtWidgets.QWidget()
         self.settings_widget2_1.setObjectName("settings_widget2_1")
-        self.settings_widget2_1.setMaximumWidth(self.parent.right_width * 0.39)
 
         layout = QtWidgets.QVBoxLayout(self.settings_widget2_1)
         layout.setAlignment(QtCore.Qt.AlignTop)
@@ -269,7 +282,6 @@ class SettingsWidget(QtWidgets.QWidget):
         self.youtube_dl_label = QtWidgets.QLabel("Expert - all yt-dlp options")
         self.settings_widget3_1 = QtWidgets.QWidget()
         self.settings_widget3_1.setObjectName("settings_widget3_1")
-        self.settings_widget3_1.setMaximumWidth(self.parent.right_width * 0.39)
 
         self.settings_layout3_1 = QtWidgets.QGridLayout(self.settings_widget3_1)
         self.settings_layout3.addWidget(self._make_scroll(self.settings_widget3_1))
@@ -280,10 +292,12 @@ class SettingsWidget(QtWidgets.QWidget):
             options = load(_)
 
         self.search_bar3 = QtWidgets.QLineEdit()
-        self.search_bar3.setMinimumWidth(self.settings_widget3_1.width() * 0.55)
+        self.search_bar3.setMinimumWidth(self._chars(14))
         self.search_bar3.setPlaceholderText("Filter settings...")
         self.search_bar3.textChanged.connect(lambda: self._filter_settings(self.settings_layout3_1, self.youtube_dl_label, self.search_bar3))
-        self.settings_layout3_1.addWidget(self.search_bar3, 0, 2, 1, 8, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        self.settings_layout3_1.addWidget(self.search_bar3, 0, 2, 1, 8, QtCore.Qt.AlignTop)
+        for column in range(2, 8):  # labels keep their width, the editors take the free width
+            self.settings_layout3_1.setColumnStretch(column, 1)
 
         for index, (key, value) in enumerate(sorted(options.items(), key=lambda x: x[0])):
             if value["add"] != "False":
@@ -337,7 +351,7 @@ class SettingsWidget(QtWidgets.QWidget):
         label.setObjectName(f"{key}_label")
         label.setToolTip(value["description"])
         label.setWordWrap(True)
-        label.setMinimumWidth(widget.width() * 0.3)
+        label.setMinimumWidth(self._chars(12))
 
         label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
 
@@ -347,7 +361,7 @@ class SettingsWidget(QtWidgets.QWidget):
             line_edit = QtWidgets.QComboBox()
             line_edit.setObjectName(f"{key}_line_edit")
 
-            line_edit.setMinimumWidth(widget.width() * 0.55)
+            line_edit.setMinimumWidth(self._chars(14))
             if value["type"] == "dropdown":
                 for option in value["values"]:
                     line_edit.addItem(option)
@@ -361,26 +375,24 @@ class SettingsWidget(QtWidgets.QWidget):
         elif value["type"] in ("filepath", "dirpath"):
             line_edit = QtWidgets.QPushButton("")
             line_edit.setObjectName(f"{key}_line_edit")
-            line_edit.setMinimumWidth(widget.width() * 0.55)
-            line_edit.setMaximumWidth(widget.width() * 0.8)
+            line_edit.setMinimumWidth(self._chars(14))
             if key in self.parent.config:
                 line_edit.setText(self.parent.config[key][0])
                 line_edit.setToolTip(self.parent.config[key][0])
             else:
                 line_edit.setText(value["default"] if value["default"] not in ("None", "{}", "[]", None, "''") else "Click to set location")
                 line_edit.setToolTip(value["default"] if value["default"] not in ("None", "{}", "[]", None, "''") else "Click to set location")
-            line_edit.setFixedHeight(20)
+            line_edit.setMinimumHeight(20)
             line_edit.clicked.connect(lambda: self._browse_file(line_edit, key))
         else:
             line_edit = QtWidgets.QLineEdit()
             line_edit.setObjectName(f"{key}_line_edit")
-            line_edit.setMinimumWidth(widget.width() * 0.55)
-            line_edit.setMaximumWidth(widget.width() * 0.8)
+            line_edit.setMinimumWidth(self._chars(14))
             if key in self.parent.config:
                 line_edit.setText(str(self.parent.config[key][0]))
             else:
                 line_edit.setText(value["default"] if value["default"] not in ("None", "{}", "[]", None, "''") else "")
-        layout.addWidget(line_edit, index + 2, 2, 1, 6, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        layout.addWidget(line_edit, index + 2, 2, 1, 6, QtCore.Qt.AlignTop)
         if browse_button:
             layout.addWidget(browse_button, index + 2, 8, 1, 1, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
 

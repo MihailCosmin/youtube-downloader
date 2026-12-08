@@ -32,8 +32,6 @@ from PySide6.QtWebEngineCore import QWebEnginePage
 
 from PySide6.QtNetwork import QNetworkCookie
 
-from PySide6.QtCore import QPropertyAnimation
-from PySide6.QtCore import QEasingCurve
 from PySide6.QtCore import QThreadPool
 from PySide6.QtCore import QPoint
 from PySide6.QtCore import QUrl
@@ -57,9 +55,10 @@ from ytb.presets import DEFAULT_PRESET
 from downloads.queue import QueueManager
 
 from widgets.center import CenterWidget
-from widgets.settings import SettingsWidget
+from widgets.settings import SettingsPage, SettingsWidget
 from widgets.downloads import DownloadsPanel
 from widgets.right import RightWidget
+from widgets.splitter import DEFAULT_PANEL_WIDTH, PanelSplitter
 from widgets.title_bar import TitleBar
 from widgets.left_menu import LeftMenu
 from widgets.dialogs import BubbleLabel
@@ -67,6 +66,8 @@ from widgets.dialogs import BubbleLabel
 from utils.common import clean_path
 
 QUEUE_FILE = "src/config/queue.json"
+MIN_WINDOW_WIDTH = 700
+MIN_WINDOW_HEIGHT = 450
 ACCENT = r'	color: [a-z]+;'
 SVG_FILL = r' fill="[a-z]+" '
 
@@ -79,14 +80,7 @@ class YoutubeDownloader(QMainWindow):
         self.config = {}
         self._init_config()
 
-        self.height = QApplication.primaryScreen().size().height()
-        self.left_bar_width = 50
-        self.left_width = round(
-            (QApplication.primaryScreen().size().width() - self.left_bar_width) * 0.17,
-            0)
-        self.right_width = round(
-            (QApplication.primaryScreen().size().width() - self.left_bar_width) * 0.83,
-            0)
+        self.left_bar_width = 50  # the icon rail
 
         self.dragPos = QPoint()
         self.bubble = BubbleLabel()
@@ -104,7 +98,7 @@ class YoutubeDownloader(QMainWindow):
         self.setObjectName(u"main_window")
 
         self.setWindowTitle("Youtube Downloader")
-        self.setMaximumWidth(QApplication.primaryScreen().size().width())
+        self.setMinimumSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
 
         self.central_widget = CenterWidget()
         self.setCentralWidget(self.central_widget)
@@ -121,25 +115,28 @@ class YoutubeDownloader(QMainWindow):
 
         self.settings_widget = SettingsWidget(parent=self)
         self.settings_widget.setObjectName(u"settings_widget")
+        self.settings_page = SettingsPage(self.settings_widget)
 
         # Downloads panel: action bar for the browser page, the queue list, start/pause
         self.downloads_panel = DownloadsPanel(self.queue_manager, read_playlist=self.ydl.get_playlist_entries,
                                               pool=self.threadpool, notify=self._notify,
                                               open_page=self._open_page, parent=self)
-        self.downloads_panel.setMinimumWidth(self.left_width)
-        self.downloads_panel.setMaximumWidth(self.left_width)
 
         self.right_widget = RightWidget(parent=self)
         self.downloads_panel.attach_browser(self.webview)
         self._apply_panel_theme()
 
+        # rail | (downloads panel | browser) or the settings page; the splitter divides the width
+        self.splitter = PanelSplitter(self.downloads_panel, self.right_widget,
+                                      panel_width=self._saved_panel_width(), parent=self)
+        self.splitter.panel_width_changed.connect(self._save_panel_width)
+        self._panel_before_settings = True
+
         self.left_menu_frame = LeftMenu(parent=self)
         self.app_layout.addWidget(self.left_menu_frame)
-        self.app_layout.addWidget(self.downloads_panel)
-        self.app_layout.addWidget(self.settings_widget)
-        self.app_layout.addWidget(self.right_widget)
-
-        self.app_layout.setAlignment(Qt.AlignLeft)
+        self.app_layout.addWidget(self.splitter, 1)
+        self.app_layout.addWidget(self.settings_page, 1)
+        self.settings_page.hide()
 
         with open(f"src/themes/{self.config['theme'][0]}.qss", "r", encoding="utf-8") as _:
             stylesheet = _.read()
@@ -177,40 +174,19 @@ class YoutubeDownloader(QMainWindow):
         else:
             self.showMaximized()
 
-    def toggle_settings(self):
-        if self.settings_widget.width() != 0:
-            self.settings_widget.setMinimumWidth(0)
-            self.settings_widget.setMaximumWidth(0)
-            self.downloads_panel.setMaximumWidth(0)
-            self.downloads_panel.setMinimumWidth(0)
-            self.right_widget.setMaximumWidth(self.right_width + self.left_width)
-            self.right_widget.setMinimumWidth(self.right_width + self.left_width)
-            self.central_widget.setMaximumWidth(QApplication.primaryScreen().size().width())
-            self.central_widget.setMinimumWidth(QApplication.primaryScreen().size().width())
-            self.setMaximumWidth(QApplication.primaryScreen().size().width())
-            self.setMinimumWidth(QApplication.primaryScreen().size().width())
-            self.animation = QPropertyAnimation(self.webview, b"maximumWidth")
-            self.animation.setDuration(400)
-            self.animation.setStartValue(0)
-            self.animation.setEndValue(QApplication.primaryScreen().size().width())
-            self.animation.setEasingCurve(QEasingCurve.BezierSpline)
-            self.animation.start()
-        else:
-            self.webview.setMaximumWidth(0)
-            self.webview.setMinimumWidth(0)
-            self.setMaximumWidth(QApplication.primaryScreen().size().width())
-            self.setMinimumWidth(QApplication.primaryScreen().size().width())
-            self.downloads_panel.setMaximumWidth(0)
-            self.downloads_panel.setMinimumWidth(0)
-            self.right_widget.setMaximumWidth(0)
-            self.right_widget.setMinimumWidth(0)
-            self.animation = QPropertyAnimation(self.settings_widget, b"minimumWidth")
-            self.animation.setDuration(500)
-            self.animation.setStartValue(0)
-            self.animation.setEndValue(self.right_width + self.left_width)
-            self.animation.setEasingCurve(QEasingCurve.InOutQuart)
-            self.animation.start()
+    def settings_open(self) -> bool:
+        return not self.settings_page.isHidden()
 
+    def toggle_settings(self):
+        """The settings page takes the place of the downloads panel and the browser."""
+        if self.settings_open():
+            self.settings_page.hide()
+            self.splitter.show()
+            self.splitter.set_panel_visible(self._panel_before_settings)
+        else:
+            self._panel_before_settings = self.splitter.panel_visible()
+            self.splitter.hide()
+            self.settings_page.show()
         self.save_settings()
 
     def save_settings(self):
@@ -246,47 +222,24 @@ class YoutubeDownloader(QMainWindow):
                 pass
 
     def toggle_downloads(self):
-        if self.downloads_panel.width() != 0:
-            self.downloads_panel.setMinimumWidth(0)
-            self.central_widget.setMaximumWidth(QApplication.primaryScreen().size().width())
-            self.central_widget.setMinimumWidth(QApplication.primaryScreen().size().width())
-            self.setMaximumWidth(QApplication.primaryScreen().size().width())
-            self.setMinimumWidth(QApplication.primaryScreen().size().width())
-
-            self.animation = QPropertyAnimation(self.downloads_panel, b"maximumWidth")
-            self.animation.setDuration(500)
-            self.animation.setStartValue(self.downloads_panel.width())
-            self.animation.setEndValue(0)
-            self.animation.setEasingCurve(QEasingCurve.InOutQuart)
-            self.animation.start()
-
-            self.animation.finished.connect(self._restore_youtube1)
-
+        """Show or hide the downloads panel; the browser takes the free width."""
+        if self.settings_open():
+            self.settings_page.hide()
+            self.splitter.show()
+            self.splitter.set_panel_visible(True)
         else:
-            self.settings_widget.setMinimumWidth(0)
-            self.settings_widget.setMaximumWidth(0)
-            self.animation = QPropertyAnimation(self.downloads_panel, b"minimumWidth")
-            self.animation.setDuration(500)
-            self.animation.setStartValue(0)
-            self.animation.setEndValue(self.left_width)
-            self.animation.setEasingCurve(QEasingCurve.InOutQuart)
-            self.animation.start()
-            self.animation.finished.connect(self._restore_youtube2)
+            self.splitter.set_panel_visible(not self.splitter.panel_visible())
         self.save_settings()
 
-    def _restore_youtube1(self):
-        self.right_widget.setMaximumWidth(self.right_width + self.left_width)
-        self.right_widget.setMinimumWidth(self.right_width + self.left_width)
+    def _saved_panel_width(self) -> int:
+        try:
+            return int(self.config.get("panel_width", (DEFAULT_PANEL_WIDTH, False))[0])
+        except (TypeError, ValueError):
+            return DEFAULT_PANEL_WIDTH
 
-        self.webview.setMaximumWidth(self.right_width + self.left_width)
-        self.webview.setMinimumWidth(self.right_width + self.left_width)
-
-    def _restore_youtube2(self):
-        self.webview.setMaximumWidth(self.right_width)
-        self.webview.setMinimumWidth(self.right_width)
-
-        self.right_widget.setMaximumWidth(self.right_width)
-        self.right_widget.setMinimumWidth(self.right_width)
+    def _save_panel_width(self, width: int):
+        if width != self._saved_panel_width():
+            self.update_config("panel_width", width, False)
 
     def _pass_config(self):
         self.ydl.apply_preset(self.config.get('preset', (DEFAULT_PRESET, False))[0])
@@ -309,9 +262,9 @@ class YoutubeDownloader(QMainWindow):
                                        accent or self.config['accent'][0])
 
     def back_button_clicked(self):
-        if self.settings_widget.width() != 0:
+        if self.settings_open():
             self.toggle_settings()
-        elif self.downloads_panel.width() != 0:
+        elif self.splitter.panel_visible():
             self.toggle_downloads()
         else:
             self.webview.back()
@@ -389,6 +342,7 @@ class YoutubeDownloader(QMainWindow):
     def closeEvent(self, event):
         # a running download stops (its .part file stays) and comes back as waiting next time
         self.queue_manager.shutdown()
+        self.splitter.flush()
         super().closeEvent(event)
 
     def close(self):

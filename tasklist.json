@@ -85,12 +85,12 @@
     {
       "id": "youtube-downloader-UI5",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "UI redesign",
       "model": "sonnet",
       "effort": "high",
       "short": "Layout: QSplitter panel/browser, no screen-computed fixed sizes, width saved",
-      "details": "See docs/ui-redesign.md, 'Layout and theme'. Replace left_width/right_width (fractions of the primary screen) and the setFixedWidth/setFixedHeight calls in 'Youtube Downloader.py', left.py, settings.py and format.py with a QSplitter (downloads panel default 400 px, min 300) and layouts with stretch; save the panel width in config.json. Rework toggle_downloads / toggle_settings / _restore_youtube1/2 to show/hide the panel (animation optional) without fixing the webview width. Settings page keeps working at any window size. Depends on UI3.",
+      "details": "See docs/ui-redesign.md, 'Layout and theme'. Replace left_width/right_width (fractions of the primary screen) and the setFixedWidth/setFixedHeight calls in 'Youtube Downloader.py', left.py, settings.py and format.py with a QSplitter (downloads panel default 400 px, min 300) and layouts with stretch; save the panel width in config.json. Rework toggle_downloads / toggle_settings / _restore_youtube1/2 to show/hide the panel (animation optional) without fixing the webview width. Settings page keeps working at any window size. Depends on UI3. Done 08.12.2026: new widgets/splitter.py (PanelSplitter: panel default 400 px, min 300, browser min 200 and stretch 1, width kept on window resize and on hide/show, clamped so the browser keeps room, debounced panel_width_changed signal); Youtube Downloader.py: left_width/right_width/screen-based sizes, setMaximumWidth/setMinimumWidth calls and the QPropertyAnimation toggles removed, toggle_downloads shows/hides the panel, toggle_settings swaps splitter and settings page and restores the previous panel state, panel_width saved in config.json (also flushed on close), window minimum size 700x450; right.py without fixed widths; settings.py: SettingsPage scroll area, equal column stretch, size hints from font metrics instead of 0.39*right_width, no max widths; utils/format.py deleted (unused). 15 new tests in tests/test_layout.py, 114 pytest tests pass; also smoke-ran the real window offscreen (resize, drag, hide/show, settings, back, close). Not checked on a real screen. Left: no animation for the panel toggle (optional in the task); widgets/dialogs.py BubbleLabel still positions itself from the screen size (a floating window, not layout).",
       "depends_on": [
         "youtube-downloader-UI3"
       ],
@@ -99,7 +99,7 @@
         "src/widgets/*.py",
         "src/utils/format.py"
       ],
-      "done": null
+      "done": "2026-12-08T11:12:26"
     },
     {
       "id": "youtube-downloader-UI6",
