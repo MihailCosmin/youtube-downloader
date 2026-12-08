@@ -1,3 +1,24 @@
+-------------------- 08.12.2026 10:40 start -----------------------------
+I finished UI1: downloads now report exact per-item progress with bytes, speed, ETA and stage, and can be cancelled. It's committed and pushed to `main` (581b781). The 33 new tests pass, and a real YouTube download that merges video and audio showed one continuous 0–100 % run.
+
+- **Progress model** (new `src/downloads/progress.py`): it turns yt-dlp's per-stream reports into one percent per item. The video and audio parts are weighted by their size (equal weights when sizes are unknown), so the bar no longer jumps back to 0. It also reports the stage (`video 1/2`, `audio 2/2`, `merging`, `converting to mp3`), downloaded and total bytes, speed and overall time left. Updates go out at most about 10 times a second per item.
+- **Stream plan:** yt-dlp only reports one stream at a time, so a small step that runs before the download now tells the progress model which streams are coming and how big they are.
+- **Download engine** (`src/ytb/youtube.py`): `download_video(url, progress_callback, item_id, cancel_event)` now calls `(item_id, state)` with the full state instead of a whole-number percent. It also reports the final file path and size.
+- **Cancel:** `cancel()` or setting `cancel_event` stops the download at the next update and keeps the `.part` file, so downloading again resumes it. A failure is reported as `failed` with a short error message.
+- **Worker** (`src/utils/thread.py`): new `item_progress` signal.
+- **Current app** (`src/Youtube Downloader.py`): the single-video and queue downloads use the new progress. The bars show `62.4 %` or `merging`, and the tooltip shows MB, speed and time left. The new layout comes in UI2–UI4.
+- **Tests:** `tests/test_progress.py` covers video+audio merge, single stream, HLS fragments, unknown size and audio extraction. `tests/test_download_video.py` downloads from a local HTTP server, so it needs no internet; it covers progress, cancel keeping the `.part` file and a 404 failure. I also ran an offscreen Qt check of the signal and bar update.
+- **Other changes:** `.gitignore` was ignoring every `downloads/` folder, so I added an exception for `src/downloads/`. I also added `downloads` to `setup.py`, created `requirements-dev.txt` (pytest, which I installed into the D: venv), added a Tests section to the README and a note in `docs/ui-redesign.md`.
+
+During the real download, yt-dlp warned that it has no JavaScript runtime for YouTube's challenge, so "some formats may be missing". That problem already exists in the app and isn't part of UI1. I added task **youtube-downloader-N1** for it (ship `deno` next to ffmpeg, or let yt-dlp fetch its solver script).
+
+I also committed and pushed the pending `claude_answers.md` changes from another session separately. Test temp folders and the real-download check were deleted from `D:\ClaudeTemp\youtube-downloader`.
+
+Shall I do N1 now, or go on with UI2 (the queue manager)?
+
+No background process, next task can be sent
+-------------------- 08.12.2026 10:40 end -------------------------------
+
 -------------------- 08.12.2026 10:00 start -----------------------------
 I wrote the redesign plan to `docs/ui-redesign.md` and split it into 8 tasks (UI1–UI8) in a new `tasklist.json`. Both are committed and pushed to `main`, and no code has changed yet.
 
