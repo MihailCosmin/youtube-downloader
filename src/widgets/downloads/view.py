@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QAbstractItemView, QListView
 
 from downloads.queue import ID_MIME, ITEM_ROLE
 from widgets.downloads.delegate import QueueDelegate
+from widgets.downloads.thumbs import ThumbnailCache
 from widgets.downloads.rows import bar_percent, is_running
 
 
@@ -23,11 +24,14 @@ class QueueView(QListView):
 
     ANIMATION_MS = 40
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, thumb_dir=None):
         super().__init__(parent)
         self.setObjectName("queue_view")
         self.hover_pos = None  # mouse position in the viewport, read by the delegate
-        self.delegate = QueueDelegate(self)
+        self.thumbs = ThumbnailCache(thumb_dir, parent=self) if thumb_dir else None
+        if self.thumbs is not None:
+            self.thumbs.loaded.connect(lambda _id: self.viewport().update())
+        self.delegate = QueueDelegate(self, thumbs=self.thumbs)
         self.setItemDelegate(self.delegate)
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setSelectionBehavior(QAbstractItemView.SelectRows)

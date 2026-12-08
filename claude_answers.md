@@ -1,3 +1,19 @@
+-------------------- 08.12.2026 11:22 start -----------------------------
+UI6 is done and pushed to `main`. Changing the accent or theme now only renders in memory and writes no files. I did not run it with a real display or the YouTube page. The 131 tests pass, which leaves out `tests/test_download_video.py` (not run, I excluded it). I also checked offscreen screenshots of both themes: icons, accent and background colours look right.
+
+- **Theme:**
+  - One `src/themes/template.qss` with tokens (`{bg}`, `{surface}`, `{text}`, `{muted}`, `{accent}` and a few more), rendered in `src/themes/theme.py` for Dark and Light.
+  - `Dark.qss`, `Light.qss` and every `*_hover.svg` and `*_light.svg` are deleted.
+- **Icons:** the rail and title-bar buttons are tinted in memory with the text colour, and with the accent while hovered.
+- **Menus and queue rows:** the queue context menu and the queue row colours now use the same palette. The inline menu stylesheet in the downloads panel is replaced by `menu_qss` from `theme.py`. The red `left_widget` background in Dark was already gone.
+- **Tests:** `tests/test_theme.py` renders both themes with all 7 accents and checks the stylesheet parses. It also checks that no files are written and that the icon tint and hover work.
+- **Accent colours:** they now come from one table in `theme.py`, so blue is `#1030ff` and green is `#2ecc71`, not the old CSS names. I changed the assertion in `tests/test_downloads_panel.py` that expected CSS "green" to match.
+- **Uncommitted work:** I committed the `claude_answers.md` and `tasklist.json` changes already in the tree with this commit.
+- **Task list:** the Done note is in `tasklist.json`.
+
+No background process, next task can be sent
+-------------------- 08.12.2026 11:22 end -------------------------------
+
 -------------------- 08.12.2026 11:17 start -----------------------------
 UI5 is finished and pushed to `main` as `ee18521`. All 114 pytest tests pass, 15 of them new in `tests/test_layout.py`. I also ran the real window offscreen (resize, drag, hide/show, settings, back, close). I haven't looked at it on a real screen.
 

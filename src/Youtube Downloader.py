@@ -64,6 +64,7 @@ from utils.common import clean_path
 from themes.theme import IconTheme, render_qss
 
 QUEUE_FILE = "src/config/queue.json"
+THUMB_DIR = "src/config/thumbs"
 MIN_WINDOW_WIDTH = 700
 MIN_WINDOW_HEIGHT = 450
 
@@ -116,7 +117,7 @@ class YoutubeDownloader(QMainWindow):
         # Downloads panel: action bar for the browser page, the queue list, start/pause
         self.downloads_panel = DownloadsPanel(self.queue_manager, read_playlist=self.ydl.get_playlist_entries,
                                               pool=self.threadpool, notify=self._notify,
-                                              open_page=self._open_page, parent=self)
+                                              open_page=self._open_page, thumb_dir=THUMB_DIR, parent=self)
 
         self.right_widget = RightWidget(parent=self)
         self.downloads_panel.attach_browser(self.webview)

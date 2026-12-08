@@ -12,7 +12,7 @@ import math
 from dataclasses import dataclass
 
 from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPolygonF, QPixmap
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QToolTip
 
 from downloads.progress import CANCELLED, DONE, DOWNLOADING, FAILED, PAUSED, PROCESSING
@@ -28,6 +28,8 @@ ICON = 12
 BUTTON = 22
 BUTTON_GAP = 2
 BAR_HEIGHT = 6
+THUMB_W = 64
+THUMB_H = 36  # 16:9, the mqdefault.jpg ratio
 
 
 def _color(name: str, fallback: str = "red") -> QColor:
@@ -82,9 +84,10 @@ def small_font(font: QFont) -> QFont:
 class QueueDelegate(QStyledItemDelegate):
     action_clicked = Signal(str, str)  # (action, item id)
 
-    def __init__(self, view, colors: RowColors | None = None):
+    def __init__(self, view, colors: RowColors | None = None, thumbs=None):
         super().__init__(view)
         self.view = view
+        self.thumbs = thumbs  # ThumbnailCache or None (no thumbnails)
         self.colors = colors or RowColors.for_theme(True, "red")
         self.phase = 0.0  # 0-1, position of the moving segment of indeterminate bars
         self._pressed: tuple[str, str] | None = None  # (item id, action) under a pressed mouse button
@@ -102,6 +105,8 @@ class QueueDelegate(QStyledItemDelegate):
         item = index.data(ITEM_ROLE)
         lines = 2 if item is not None and is_running(item) else 1
         height = PAD_Y * 2 + self._title_height(option) + lines * (GAP + self._line_height(option))
+        if self.thumbs is not None:
+            height = max(height, PAD_Y * 2 + THUMB_H)
         return QSize(max(option.rect.width(), 200), height)
 
     def _hovered(self, option) -> bool:
@@ -152,6 +157,10 @@ class QueueDelegate(QStyledItemDelegate):
         top = rect.top() + PAD_Y
         left = rect.left() + PAD_X
         right = rect.right() - PAD_X
+        if self.thumbs is not None:
+            thumb = QRectF(left, rect.top() + (rect.height() - THUMB_H) / 2, THUMB_W, THUMB_H)
+            draw_thumbnail(painter, thumb, self.thumbs.pixmap(item), colors)
+            left += THUMB_W + 8
         text_left = left + ICON + 8
 
         draw_status_icon(painter, item.status, QRectF(left, top + (title_h - ICON) / 2, ICON, ICON), colors)
@@ -225,6 +234,27 @@ class QueueDelegate(QStyledItemDelegate):
         text = action_label(action, item) if action else row_text(item).tooltip
         QToolTip.showText(event.globalPos(), text, view)
         return True
+
+
+def draw_thumbnail(painter: QPainter, rect: QRectF, pixmap: QPixmap | None, colors: RowColors) -> None:
+    """The thumbnail scaled to fill a rounded rect (cropped, not stretched); a placeholder
+    with a play triangle while it is loading or missing."""
+    painter.save()
+    clip = QPainterPath()
+    clip.addRoundedRect(rect, 4, 4)
+    painter.setClipPath(clip)
+    if pixmap is None or pixmap.isNull():
+        painter.fillRect(rect, colors.track)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(_alpha(colors.muted, 140))
+        c = rect.center()
+        painter.drawPolygon(QPolygonF([QPointF(c.x() - 5, c.y() - 7), QPointF(c.x() + 7, c.y()),
+                                       QPointF(c.x() - 5, c.y() + 7)]))
+    else:
+        scaled = pixmap.scaled(rect.size().toSize(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+        painter.drawPixmap(QPointF(rect.left() + (rect.width() - scaled.width()) / 2,
+                                   rect.top() + (rect.height() - scaled.height()) / 2), scaled)
+    painter.restore()
 
 
 def status_color(status: str, colors: RowColors) -> QColor:

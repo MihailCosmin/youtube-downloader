@@ -121,12 +121,12 @@
     {
       "id": "youtube-downloader-UI7",
       "section": "main",
-      "status": "todo",
+      "status": "done",
       "group": "UI redesign",
       "model": "sonnet",
       "effort": "medium",
       "short": "Queue rows: video thumbnails, loaded async and cached on disk",
-      "details": "Optional part of the UI redesign (docs/ui-redesign.md). Thumbnail per queue row from https://i.ytimg.com/vi/<id>/mqdefault.jpg via QNetworkAccessManager, cached under src/config/thumbs (or the app data folder), placeholder while loading, shown by the delegate. Depends on UI3.",
+      "details": "Optional part of the UI redesign (docs/ui-redesign.md). Thumbnail per queue row from https://i.ytimg.com/vi/<id>/mqdefault.jpg via QNetworkAccessManager, cached under src/config/thumbs (or the app data folder), placeholder while loading, shown by the delegate. Depends on UI3. Done 08.12.2026: src/widgets/downloads/thumbs.py (ThumbnailCache: QNetworkAccessManager, one async request per video id, disk cache src/config/thumbs/<id>.jpg, memory cache, failures not retried until restart, `loaded` signal repaints the view); delegate draws a 64x36 rounded thumbnail left of the status icon (placeholder with play triangle while loading or for playlist/non-YouTube URLs); thumb_dir wired through DownloadsPanel/QueueView from Youtube Downloader.py. tests/test_thumbs.py (4 tests, file:// source, no network); 135 tests pass offscreen. Not looked at on a real screen or with the real i.ytimg.com.",
       "depends_on": [
         "youtube-downloader-UI3"
       ],
@@ -134,7 +134,7 @@
         "src/widgets/downloads/*",
         "src/downloads/*"
       ],
-      "done": null
+      "done": "2026-12-08T11:22:42"
     },
     {
       "id": "youtube-downloader-UI8",

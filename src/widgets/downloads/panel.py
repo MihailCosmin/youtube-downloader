@@ -39,7 +39,7 @@ class DownloadsPanel(QFrame):
     PREFETCH_MS = 600  # a playlist page is read this long after it opened, for the count
 
     def __init__(self, manager: QueueManager, read_playlist=None, pool: QThreadPool | None = None,
-                 notify=None, open_page=None, parent=None):
+                 notify=None, open_page=None, thumb_dir=None, parent=None):
         super().__init__(parent)
         self.setObjectName("downloads_panel")
         self.manager = manager
@@ -69,7 +69,7 @@ class DownloadsPanel(QFrame):
         self.filter_box.setToolTip("Show only the items with this status")
         self.proxy = StatusFilterModel(self)
         self.proxy.setSourceModel(manager.model)
-        self.view = QueueView()
+        self.view = QueueView(thumb_dir=thumb_dir)
         self.view.setModel(self.proxy)
         self.overall_bar = QProgressBar()
         self.overall_bar.setObjectName("overall_bar")
