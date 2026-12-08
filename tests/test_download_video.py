@@ -1,51 +1,15 @@
 """YoutubeDLP.download_video end to end against a local HTTP server (no network):
 structured progress, final state, and cancel keeping the .part file."""
-import functools
 import os
 import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from yt_dlp.utils import DownloadCancelled, DownloadError
 
+from conftest import CLIP_SIZE as SIZE
 from downloads.progress import CANCELLED, DONE, DOWNLOADING, FAILED
-from ytb.youtube import YoutubeDLP
 
-SIZE = 3 * 1024 * 1024
-
-
-class QuietHandler(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-class QuietServer(ThreadingHTTPServer):
-    def handle_error(self, request, client_address):
-        pass  # the client closing the connection on cancel is expected
-
-
-@pytest.fixture
-def server(tmp_path):
-    root = tmp_path / "www"
-    root.mkdir()
-    (root / "clip.mp4").write_bytes(os.urandom(SIZE))
-    httpd = QuietServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(root)))
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    yield f"http://127.0.0.1:{httpd.server_address[1]}"
-    httpd.shutdown()
-    httpd.server_close()
-
-
-@pytest.fixture
-def ydl(tmp_path):
-    out = tmp_path / "out"
-    out.mkdir()
-    y = YoutubeDLP()
-    y.update_dl_ops("download_location", str(out))
-    y.update_dl_ops("http_chunk_size", 256 * 1024)  # several progress updates for a small file
-    y.progress_interval = 0  # keep every update for the test
-    return y, out
+# Fixtures 'server' (local HTTP server with clip.mp4) and 'ydl' are in conftest.py
 
 
 def test_download_reports_structured_progress(server, ydl):

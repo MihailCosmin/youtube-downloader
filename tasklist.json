@@ -29,12 +29,12 @@
     {
       "id": "youtube-downloader-UI2",
       "section": "main",
-      "status": "todo",
+      "status": "done",
       "group": "UI redesign",
       "model": "opus",
       "effort": "high",
       "short": "Queue manager + QueueModel; single video goes through the queue; queue saved to queue.json",
-      "details": "See docs/ui-redesign.md. QueueManager (QObject, GUI thread) owns the DownloadItems and runs them one at a time on the thread pool; start, pause (cancel keeping .part), resume, stop, retry, remove, move. QueueModel (QAbstractListModel) with roles for every DownloadItem field. 'Download Current Video' adds the video at the top of the queue and starts it; 'Download Playlist' fills the queue (as now). Replace self.queue / self.queue_status in 'Youtube Downloader.py'. Persist to src/config/queue.json and restore at start (downloading -> waiting). Depends on UI1.",
+      "details": "See docs/ui-redesign.md. QueueManager (QObject, GUI thread) owns the DownloadItems and runs them one at a time on the thread pool; start, pause (cancel keeping .part), resume, stop, retry, remove, move. QueueModel (QAbstractListModel) with roles for every DownloadItem field. 'Download Current Video' adds the video at the top of the queue and starts it; 'Download Playlist' fills the queue (as now). Replace self.queue / self.queue_status in 'Youtube Downloader.py'. Persist to src/config/queue.json and restore at start (downloading -> waiting). Depends on UI1. Done 08.12.2026: src/downloads/queue.py: QueueModel (QAbstractListModel; DisplayRole title, ToolTipRole title+URL, ITEM_ROLE the DownloadItem, FIELD_ROLES one role per field; insert/remove/move/update), QueueManager (GUI thread, one item at a time on the thread pool via a QRunnable whose signals arrive queued; start, pause, stop, pause_item, cancel_item, retry/resume, remove, move/move_up/move_down, clear_finished, download_now, add/add_entries with duplicates found by video id, overall_progress, counts; signals item_progress, status_changed, running_changed, queue_finished(done, failed)), queue.json save/load (atomic, debounced, on every add/remove/move/status change and on close; downloading -> waiting at load; broken file kept as queue.json.bad). Youtube Downloader.py: self.queue/self.queue_status and the two download workers replaced by queue_manager; Download Current Video = download_now (top of the queue, interrupts a running item which continues after it); Download Playlist and pasted URLs fill the queue; Download Queue starts the queue and pauses it while it runs; closeEvent saves and stops the running download. left.py: queue buttons rebuilt from the model (status or exact percent/stage in the text, error in the tooltip), click no longer removes an item, context menu Pause/Cancel/Resume/Retry/Download now/Move up/Move down/Remove/Copy URL. docs/ui-redesign.md has the action table. Verified: tests/test_queue.py 27 tests (fake downloader + one real yt-dlp run against a local HTTP server), whole suite 60 passed, queue tests 3x without flakes; offscreen smoke test of the real main window (single video, duplicate bubble, queue with a 404 item -> \"Queue finished: 1 done, 1 failed\", move/remove, queue.json written on close).",
       "depends_on": [
         "youtube-downloader-UI1"
       ],
@@ -43,7 +43,7 @@
         "src/Youtube Downloader.py",
         "src/widgets/left.py"
       ],
-      "done": null
+      "done": "2026-12-08T10:41:18"
     },
     {
       "id": "youtube-downloader-UI3",

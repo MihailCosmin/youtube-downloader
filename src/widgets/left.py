@@ -12,6 +12,10 @@ from PySide6 import QtCore
 from utils.format import format_button
 from utils.format import format_loading_bar
 
+from downloads.progress import CANCELLED, DONE, DOWNLOADING, FAILED, PAUSED, PROCESSING, WAITING
+from downloads.progress import format_percent
+from downloads.queue import clean_page_title
+
 class LeftWidget(QWidget):
     """_summary_
 
@@ -59,6 +63,7 @@ class LeftWidget(QWidget):
         self.loading_bar_queue = format_loading_bar(self.loading_bar_queue, width=self.parent.left_width * 0.35)
 
         self._create_video_queue_widget()
+        self._connect_queue_model()
 
         self.left_layout.addWidget(self.button1, 1, 0, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
 
@@ -71,10 +76,10 @@ class LeftWidget(QWidget):
         self.left_layout.addWidget(self.button4, 6, 0, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
         self.left_layout.addWidget(self.queue_label, 4, 0, QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
 
-        self.button1.clicked.connect(lambda: self.parent._download_single_video(progress_bar=self.loading_bar_single))
-        self.button2.clicked.connect(self._add_current_url_to_queue)
-        self.button3.clicked.connect(lambda: self.parent._download_playlist(progress_bar=self.loading_bar_playlist))
-        self.button4.clicked.connect(lambda: self.parent._download_queue(progress_bar=self.loading_bar_queue))
+        self.button1.clicked.connect(self.parent._download_single_video)
+        self.button2.clicked.connect(lambda: self._add_current_url_to_queue())
+        self.button3.clicked.connect(self.parent._download_playlist)
+        self.button4.clicked.connect(self.parent._download_queue)
         self.loading_bar_single.hide()
         self.loading_bar_playlist.hide()
         self.loading_bar_queue.hide()
@@ -112,68 +117,91 @@ class LeftWidget(QWidget):
             if paste.count("https") > 1:
                 for url in findall(single_url_regex, paste, V1):
                     if "http" in url and "youtube" in url:
-                        self._add_current_url_to_queue(url)
+                        self.parent.queue_manager.add(url)
             elif "http" in paste and "youtube" in paste:
-                self._add_current_url_to_queue(paste)
+                self._add_current_url_to_queue(paste.strip())
 
+    # -- queue list (one button per DownloadItem of the QueueModel; UI3 replaces it with a QListView)
     STATUS_TEXT = {
-        "waiting": "[waiting]",
-        "downloading": "[downloading]",
-        "done": "[done]",
-        "failed": "[failed]",
+        WAITING: "[waiting]",
+        DONE: "[done]",
+        FAILED: "[failed]",
+        PAUSED: "[paused]",
+        CANCELLED: "[cancelled]",
     }
 
-    def add_entries_to_queue(self, entries) -> int:
-        """Add (url, title) pairs, skipping urls that are already queued. Returns how many were added."""
-        added = 0
-        for url, title in entries:
-            if url not in self.parent.queue:
-                self._add_current_url_to_queue(url, title)
-                added += 1
-        return added
+    def _connect_queue_model(self):
+        model = self.parent.queue_manager.model
+        for signal in (model.rowsInserted, model.rowsRemoved, model.rowsMoved, model.modelReset):
+            signal.connect(self._rebuild_queue_buttons)
+        model.dataChanged.connect(self._queue_data_changed)
+        self._rebuild_queue_buttons()
 
-    def refresh_queue_item(self, url: str):
+    def _queue_buttons(self):
+        buttons = []
         for i in range(self.checklists_layout.count()):
-            button = self.checklists_layout.itemAt(i).widget()
-            if button is not None and button.property("url") == url:
-                self._set_button_text(button)
-                return
+            widget = self.checklists_layout.itemAt(i).widget()
+            if widget is not None:
+                buttons.append(widget)
+        return buttons
 
-    def _set_button_text(self, button):
-        url = button.property("url")
-        status = self.parent.queue_status.get(url)
-        prefix = f"{self.STATUS_TEXT[status]} " if status in self.STATUS_TEXT else ""
-        button.setText(prefix + (button.property("title") or url))
+    def _rebuild_queue_buttons(self, *args):
+        for button in self._queue_buttons():
+            self.checklists_layout.removeWidget(button)
+            button.deleteLater()
+        for item in self.parent.queue_manager.items():
+            button = QtWidgets.QPushButton()
+            button.setProperty("item_id", item.id)
+            button.setLayoutDirection(QtCore.Qt.LeftToRight)
+            button.setStyleSheet("QPushButton {background-color: transparent;}")
+            button.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+            button.customContextMenuRequested.connect(self._queue_button_right_click_menu)
+            self._set_button_text(button, item)
+            self.checklists_layout.addWidget(button)
+
+    def _queue_data_changed(self, top_left, bottom_right, roles=None):
+        model = self.parent.queue_manager.model
+        changed = {model.item(row).id: model.item(row) for row in range(top_left.row(), bottom_right.row() + 1)}
+        for button in self._queue_buttons():
+            item = changed.get(button.property("item_id"))
+            if item is not None:
+                self._set_button_text(button, item)
+
+    def _set_button_text(self, button, item):
+        if item.status == DOWNLOADING:
+            prefix = f"[{format_percent(item.percent) or item.stage or 'downloading'}]"
+        elif item.status == PROCESSING:
+            prefix = f"[{item.stage or 'processing'}]"
+        else:
+            prefix = self.STATUS_TEXT.get(item.status, "")
+        button.setText(f"{prefix} {item.title or item.url}".strip())
+        tooltip = f"{item.title}\n{item.url}" if item.title else item.url
+        if item.status == FAILED and item.error:
+            tooltip += f"\n{item.error}"
+        button.setToolTip(tooltip)
+
+    def set_queue_running(self, running: bool):
+        self.button4.setText("Pause Queue" if running else "Download Queue")
 
     def _add_current_url_to_queue(self, url: str = None, title: str = None):
-        if url in (None, False) and self.parent._get_current_url() is not None and \
-                self.parent._get_current_url() not in self.parent.queue and \
-                self.parent._get_current_url() != "about:blank" and \
-                self.parent._get_current_url() != "https://www.youtube.com/" and \
-                "https://www.youtube.com/feed/" not in self.parent._get_current_url():
+        manager = self.parent.queue_manager
+        if not url:
             url = self.parent._get_current_url()
-        elif url in (None, False):
-            return
-        self.parent.queue.append(url)
-        button = QtWidgets.QPushButton()
-        button.setProperty("url", url)
-        button.setProperty("title", title)
-        button.setToolTip(url)
-        self._set_button_text(button)
-        button.setLayoutDirection(QtCore.Qt.LeftToRight)
-
-        button.setStyleSheet("QPushButton {background-color: transparent;}")
-        button.clicked.connect(lambda: self.remove_checklist_button(button))
-
-        self.checklists_layout.addWidget(
-            button
-        )
-
-        # connect right click to context menu for each button
-        button.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-        button.customContextMenuRequested.connect(self._queue_button_right_click_menu)
+            if not url or url == "about:blank" or url == "https://www.youtube.com/" \
+                    or "https://www.youtube.com/feed/" in url:
+                return
+            title = title or clean_page_title(self.parent._get_title_of_current_url())
+        if manager.add(url, title or "") is None:
+            self.parent.bubble.setText("Already in the queue")
+            self.parent.bubble.show()
 
     def _queue_button_right_click_menu(self, pos):
+        button = self.sender()
+        manager = self.parent.queue_manager
+        item_id = button.property("item_id")
+        item = manager.find(item_id)
+        if item is None:
+            return
         button_menu = QtWidgets.QMenu()
         button_menu.setObjectName(u"button_menu")
 
@@ -193,17 +221,24 @@ class LeftWidget(QWidget):
                 QMenu::item:selected {{background-color: rgb(255, 255, 255); border: 1px solid rgb(255, 255, 255);text-align: left;color: {self.parent.config['accent'][0]};}}
                 """
             )
-        remove_action = button_menu.addAction("Remove")
-        copy_action = button_menu.addAction("Copy URL")
-        action = button_menu.exec_(self.sender().mapToGlobal(pos))
-        if action == remove_action:
-            self.remove_checklist_button(self.sender())
-        elif action == copy_action:
-            clipboard_copy(self.sender().property("url"))
-
-    def remove_checklist_button(self, button):
-        self.checklists_layout.removeWidget(button)
-        url = button.property("url")
-        self.parent.queue.remove(url)
-        self.parent.queue_status.pop(url, None)
-        button.deleteLater()
+        actions = {}
+        running = item_id == manager.current_id
+        if running or item.status == WAITING:
+            actions[button_menu.addAction("Pause")] = lambda: manager.pause_item(item_id)
+        if running or item.status in (WAITING, PAUSED):
+            actions[button_menu.addAction("Cancel")] = lambda: manager.cancel_item(item_id)
+        if item.status == PAUSED:
+            actions[button_menu.addAction("Resume")] = lambda: manager.resume(item_id)
+        if item.status in (FAILED, CANCELLED, DONE) and not running:
+            label = "Download again" if item.status == DONE else "Retry"
+            actions[button_menu.addAction(label)] = lambda: manager.retry(item_id)
+        if not running:
+            actions[button_menu.addAction("Download now")] = lambda: manager.download_now(item.url, item.title)
+        button_menu.addSeparator()
+        actions[button_menu.addAction("Move up")] = lambda: manager.move_up(item_id)
+        actions[button_menu.addAction("Move down")] = lambda: manager.move_down(item_id)
+        actions[button_menu.addAction("Remove")] = lambda: manager.remove(item_id)
+        actions[button_menu.addAction("Copy URL")] = lambda: clipboard_copy(item.url)
+        action = button_menu.exec_(button.mapToGlobal(pos))
+        if action in actions:
+            actions[action]()

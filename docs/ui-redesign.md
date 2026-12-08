@@ -81,6 +81,25 @@ Seen in the screenshot of a 45-video playlist and in the code:
 - **Persistence**: the queue (items, statuses, file paths) is saved to `src/config/queue.json` and restored at start; items that
   were downloading come back as `waiting`.
 
+## Queue manager (UI2)
+
+`src/downloads/queue.py`: `QueueModel` (`QAbstractListModel`; DisplayRole title, ToolTipRole title + URL, `ITEM_ROLE` the
+`DownloadItem`, `FIELD_ROLES` one role per field) and `QueueManager` (GUI thread) that runs one item at a time on the thread pool
+and saves the queue (debounced, atomic write) on every add, remove, move and status change, and on close.
+
+| Action | Running item | Other items |
+|---|---|---|
+| `start()` | - | paused -> waiting; runs the first waiting item |
+| `pause()` | -> paused (`.part` kept), queue stands | unchanged |
+| `stop()` | -> waiting (`.part` kept), queue stands | unchanged |
+| `pause_item(id)` | -> paused, queue goes on | waiting -> paused |
+| `cancel_item(id)` | -> cancelled, queue goes on | waiting/paused -> cancelled |
+| `retry(id)` / `resume(id)` | - | failed/cancelled/paused/done -> waiting, queue starts |
+| `remove(id)` | cancelled and removed, queue goes on | removed (files stay) |
+| `download_now(url)` | -> waiting, continues after the new one | video put at the top (added if new) and started |
+
+Duplicates are found by video id (`watch?v=`, `youtu.be/`, `shorts/`, `embed/`, `live/`), so the same video is never queued twice.
+
 ## Layout and theme
 
 - `QSplitter` between the downloads panel and the browser instead of widths computed from the screen size; the panel width is

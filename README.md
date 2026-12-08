@@ -26,7 +26,12 @@ python -m pytest tests
 ```
 
 `tests/test_progress.py` checks the progress model (`src/downloads/progress.py`) with yt-dlp hook dicts;
-`tests/test_download_video.py` downloads from a local HTTP server (no network needed).
+`tests/test_download_video.py` downloads from a local HTTP server (no network needed);
+`tests/test_queue.py` checks the download queue (`src/downloads/queue.py`: model, one-at-a-time
+runner, pause/stop/cancel/retry, `queue.json`) with a fake downloader and once with yt-dlp.
+
+The download queue is saved to `src/config/queue.json` and restored at start; a download
+that was running when the app closed comes back as waiting and resumes its `.part` file.
 
 
 Demo
