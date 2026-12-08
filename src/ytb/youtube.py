@@ -1,10 +1,12 @@
 from os.path import join
 from os.path import isfile
 from os.path import abspath
+from os.path import dirname
 from os.path import expanduser
 from os.path import getsize
 
 import logging
+import sys
 import threading
 
 import yt_dlp
@@ -19,6 +21,21 @@ from utils.log import YtdlpLogger
 from ytb.presets import FLAT, PRESET_KEYS, DEFAULT_PRESET
 
 log = logging.getLogger("ytdl.youtube")
+
+
+def js_challenge_opts():
+    """yt-dlp options for the YouTube JS challenge solver (https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+
+    Uses src/3rd/deno.exe when it exists (next to the bundled ffmpeg), else deno from PATH
+    (yt-dlp finds it itself), and allows downloading the solver script from GitHub when the
+    yt-dlp-ejs package is not installed. Without it, some YouTube formats are missing."""
+    opts = {'remote_components': ['ejs:github']}
+    for base in (join(dirname(abspath(__file__)), '..', '3rd'), join('src', '3rd'), '3rd'):
+        deno = abspath(join(base, 'deno.exe' if sys.platform == 'win32' else 'deno'))
+        if isfile(deno):
+            opts['js_runtimes'] = {'deno': {'path': deno}}
+            break
+    return opts
 
 
 class ProgressPlanPP(PostProcessor):
@@ -49,8 +66,9 @@ class YoutubeDLP():
             'no_warnings': True,
             'throttled-rate': '100K'
         }
+        self.dl_ops.update(js_challenge_opts())
         self.ydl = yt_dlp.YoutubeDL(self.dl_ops)
-        self.ydl2 = yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'logger': YtdlpLogger()})
+        self.ydl2 = yt_dlp.YoutubeDL({'quiet': True, 'no_warnings': True, 'logger': YtdlpLogger(), **js_challenge_opts()})
         self.progress_interval = 0.1  # seconds between two progress updates of an item
         self._cancel_event = None
 
@@ -168,7 +186,7 @@ class YoutubeDLP():
         """List the videos of a playlist without downloading: [(video_url, title), ...]."""
         log.info("get_playlist_entries %s", url)
         opts = {'quiet': True, 'no_warnings': True, 'extract_flat': 'in_playlist',
-                'noplaylist': False, 'logger': YtdlpLogger()}
+                'noplaylist': False, 'logger': YtdlpLogger(), **js_challenge_opts()}
         if "list=RD" in url:
             # YouTube "Mix" playlists are generated endlessly; take the first 50 videos only
             opts['playlistend'] = 50

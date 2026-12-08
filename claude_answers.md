@@ -1,3 +1,16 @@
+-------------------- 08.12.2026 11:37 start -----------------------------
+I did not run N2. This session has no AutoMonkey MCP tools (`mcp__automonkey__*`). UI8 hit the same problem.
+
+I reopened N2 as `todo` and pushed that. Nothing else was tested. I also committed the leftover uncommitted changes in the repo, which were the Workbench's "done" mark on N2 and the reply log.
+
+Questions for you:
+1. Can you enable the AutoMonkey MCP for this project and start a new session for N2? Without it I can't drive the real mouse and keyboard.
+2. Which real playlist URL should I use? The task says 45 videos. Is a Google/YouTube login needed, or is the playlist public?
+3. Is it OK to download the full playlist with real yt-dlp into `D:\ClaudeData\youtube-downloader\n2\`? That's several GB. I'd check free space on D first.
+
+No background process, next task can be sent
+-------------------- 08.12.2026 11:37 end -------------------------------
+
 -------------------- 08.12.2026 11:34 start -----------------------------
 UI8 is done and pushed to `main`, and all 171 tests pass. The visual test is a scripted Qt run, not a real-mouse AutoMonkey run, because that MCP wasn't available in this session. The whole thing ran with the fake downloader and a stand-in for the browser page. I didn't run it against real YouTube, yt-dlp downloads or real mouse input.
 

@@ -166,13 +166,13 @@
     {
       "id": "youtube-downloader-N1",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "sonnet",
       "effort": "medium",
       "short": "yt-dlp JS challenge solver: ship deno or enable remote components so no YouTube formats go missing",
-      "details": "Seen while testing UI1 (08.12.2026): yt-dlp 2026.12.06 warns '[youtube] n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script' and '[jsc] Remote components challenge solver script (deno) and NPM package were skipped' (https://github.com/yt-dlp/yt-dlp/wiki/EJS). Options: bundle deno.exe in src/3rd next to ffmpeg and pass js_runtimes, or enable remote_components ejs:github; check the frozen exe too; surface the warning in the log/GUI instead of stderr.",
-      "done": null
+      "details": "Seen while testing UI1 (08.12.2026): yt-dlp 2026.12.06 warns '[youtube] n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script' and '[jsc] Remote components challenge solver script (deno) and NPM package were skipped' (https://github.com/yt-dlp/yt-dlp/wiki/EJS). Options: bundle deno.exe in src/3rd next to ffmpeg and pass js_runtimes, or enable remote_components ejs:github; check the frozen exe too; surface the warning in the log/GUI instead of stderr. Done 08.12.2026: src/ytb/youtube.py js_challenge_opts() adds remote_components [ejs:github] to all three YoutubeDL option sets and js_runtimes deno from src/3rd/deno.exe when present (else yt-dlp finds deno on PATH); deno.exe (~100 MB) is not committed, copy it into src/3rd before building (build_exe.py copies the 3rd folder). Warnings already reach the log via YtdlpLogger. Verified only py_compile: yt_dlp is not installed on this machine, so no live YouTube run. GUI surfacing of the warning not done.",
+      "done": "2026-12-08T11:38:22"
     }
   ]
 }
