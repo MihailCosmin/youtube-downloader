@@ -1,3 +1,17 @@
+-------------------- 08.12.2026 11:24 start -----------------------------
+UI7 is done and pushed to `main`. Queue rows now show a 64×36 video thumbnail. It is a placeholder (play triangle) until the image loads, and for playlist or non-YouTube URLs. All 135 tests pass offscreen, 4 of them new in `tests/test_thumbs.py`; I didn't run `tests/test_download_video.py`. I haven't seen it on a real screen or with the real `i.ytimg.com`.
+
+- **Loading:** `src/widgets/downloads/thumbs.py` fetches `https://i.ytimg.com/vi/<id>/mqdefault.jpg` in the background with `QNetworkAccessManager`, so the UI never waits. The row repaints when the image arrives.
+- **Cache:** files go to `src/config/thumbs/<id>.jpg`, which `.gitignore` already covers. The next start reads them from disk. A video whose fetch fails isn't retried until the app restarts.
+- **Wiring:** the delegate draws the thumbnail left of the status icon and makes rows at least 48 px tall. `Youtube Downloader.py` passes the folder through `DownloadsPanel` and `QueueView`.
+- **Tests:** they use local `file://` URLs instead of the network.
+- **Uncommitted work:** the `claude_answers.md` and `tasklist.json` changes already in the tree were from the UI6 session; I committed them with this commit.
+
+The Done note is in `tasklist.json`.
+
+No background process, next task can be sent
+-------------------- 08.12.2026 11:24 end -------------------------------
+
 -------------------- 08.12.2026 11:22 start -----------------------------
 UI6 is done and pushed to `main`. Changing the accent or theme now only renders in memory and writes no files. I did not run it with a real display or the YouTube page. The 131 tests pass, which leaves out `tests/test_download_video.py` (not run, I excluded it). I also checked offscreen screenshots of both themes: icons, accent and background colours look right.
 
