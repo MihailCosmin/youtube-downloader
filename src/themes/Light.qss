@@ -29,14 +29,6 @@ Right Side - Youtube Browser */
 
 /* /////////////////////////////////////////////////////////////////////////////////////////////////
 Left Side - Download Options */
-[objectName^="left_widget"]  {
-	background-color: red; /* rgb(40, 44, 52); */
-	border: 1px solid rgb(2, 2, 2);
-	text-align: left;
-	padding-left: 44px;
-	color: rgb(0, 0, 0);
-}
-
 #main_window .QWidget {
 	background-color: rgb(240, 244, 252);
 	border: 1px solid rgb(244, 249, 255);
@@ -45,24 +37,70 @@ Left Side - Download Options */
 	color: black;
 }
 
-#left_widget .QPushButton#button1,#button2,#button3,#button4{
+QFrame#downloads_panel {
 	background-color: rgb(240, 244, 252);
-	border: 1px solid rgb(244, 249, 255);
+	border: none;
+}
+
+QFrame#downloads_panel QLabel {
+	color: black;
+	background: transparent;
+	border: none;
+	padding: 0px;
+}
+
+QFrame#downloads_panel QLabel#page_caption, QFrame#downloads_panel QLabel#queue_label {
+	color: rgb(95, 99, 104);
+}
+
+QLabel#page_title {
+	font-weight: bold;
+}
+
+QFrame#downloads_panel QPushButton {
+	background-color: rgb(255, 255, 255);
+	color: black;
+	border: 1px solid rgb(214, 218, 224);
+	border-radius: 5px;
+	padding: 4px 8px;
+}
+
+QFrame#downloads_panel QPushButton:hover {
+	background-color: rgb(230, 234, 240);
+	color: red;
+}
+
+QFrame#downloads_panel QPushButton:disabled {
+	color: rgb(160, 164, 170);
+	border: 1px solid rgb(226, 229, 234);
+}
+
+QListView#queue_view {
+	background-color: rgb(255, 255, 255);
+	border: 1px solid rgb(214, 218, 224);
 	border-radius: 5px;
 	color: black;
+	outline: none;
 }
 
-#left_widget .QPushButton#button1:hover,#button2:hover,#button3:hover,#button4:hover {
-	background-color: rgb(230, 234, 232);
-	color: red;
+#main_window #queue_view .QWidget {
+	background-color: transparent;
+	border: none;
+	padding: 0px;
 }
 
-#checklists_widget > QPushButton {
+QProgressBar#overall_bar {
+	background-color: rgb(255, 255, 255);
+	border: 1px solid rgb(214, 218, 224);
+	border-radius: 5px;
 	color: black;
+	text-align: center;
+	min-height: 22px;
 }
 
-#checklists_widget > QPushButton:hover {
-	color: red;
+QProgressBar#overall_bar::chunk {
+	background-color: rgb(200, 205, 214);
+	border-radius: 4px;
 }
 
 QFrame[objectName^="left_menu_frame"] {

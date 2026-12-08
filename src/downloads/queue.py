@@ -22,8 +22,8 @@ import threading
 import uuid
 from urllib.parse import parse_qs, urlparse
 
-from PySide6.QtCore import (QAbstractListModel, QModelIndex, QObject, QRunnable, QThreadPool,
-                            QTimer, Qt, Signal)
+from PySide6.QtCore import (QAbstractListModel, QMimeData, QModelIndex, QObject, QRunnable,
+                            QThreadPool, QTimer, Qt, Signal)
 
 from downloads.progress import (CANCELLED, DONE, DOWNLOADING, FAILED, PAUSED, PROCESSING,
                                 WAITING, DownloadItem, short_error)
@@ -128,6 +128,7 @@ def load_items(path: str) -> list[DownloadItem]:
 
 # -- model -----------------------------------------------------------------------------
 ITEM_ROLE = Qt.UserRole
+ID_MIME = "application/x-ytdl-queue-ids"  # dragged rows: item ids, one per line
 FIELD_ROLES = {name: int(Qt.UserRole) + 1 + i for i, name in enumerate(DownloadItem.__dataclass_fields__)}
 
 
@@ -166,8 +167,27 @@ class QueueModel(QAbstractListModel):
 
     def flags(self, index):
         if not index.isValid():
-            return Qt.NoItemFlags
-        return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+            return Qt.ItemIsDropEnabled  # drops land between rows, never on one
+        return Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsDragEnabled
+
+    # -- drag and drop (reorder inside the view; the view does the move, see QueueView) --
+    def supportedDropActions(self):
+        return Qt.MoveAction
+
+    def supportedDragActions(self):
+        return Qt.MoveAction
+
+    def mimeTypes(self):
+        return [ID_MIME]
+
+    def mimeData(self, indexes):
+        rows = sorted({i.row() for i in indexes if i.isValid()})
+        data = QMimeData()
+        data.setData(ID_MIME, "\n".join(self._items[r].id for r in rows).encode())
+        return data
+
+    def dropMimeData(self, data, action, row, column, parent):
+        return False  # QueueView.dropEvent moves the items through the QueueManager
 
     # -- access ------------------------------------------------------------------------
     def items(self) -> list[DownloadItem]:
@@ -492,6 +512,23 @@ class QueueManager(QObject):
         row = self.model.row_of(item_id)
         if row >= 0:
             self.move(item_id, row + 1)
+
+    def move_items(self, item_ids, before_row: int) -> None:
+        """Move items (kept in their queue order) so they stand before the item that is at
+        before_row now (len(queue) = at the end); what a drag and drop of rows does."""
+        items = self.model.items()
+        moving = [i.id for i in items if i.id in set(item_ids)]
+        if not moving:
+            return
+        before_row = max(0, min(before_row, len(items)))
+        rest = [i.id for i in items if i.id not in moving]
+        insert_at = before_row - sum(1 for i in items[:before_row] if i.id in moving)
+        order = rest[:insert_at] + moving + rest[insert_at:]
+        changed = False
+        for row, item_id in enumerate(order):
+            changed |= self.model.move(item_id, row)
+        if changed:
+            self._schedule_save()
 
     # -- persistence -------------------------------------------------------------------
     def load(self) -> int:

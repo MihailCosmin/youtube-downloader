@@ -48,12 +48,12 @@
     {
       "id": "youtube-downloader-UI3",
       "section": "main",
-      "status": "todo",
+      "status": "done",
       "group": "UI redesign",
       "model": "opus",
       "effort": "high",
       "short": "Downloads panel: context-aware action bar, QListView + delegate rows with exact progress",
-      "details": "See docs/ui-redesign.md, 'Target layout'. Replace LeftWidget (QPushButton per item) with a DownloadsPanel: action bar showing the current page title and enabling only fitting actions (Download now / Add to queue / Add playlist with count); QListView on QueueModel with a custom delegate: title elided right (full title + URL in tooltip), status icon/colour, progress bar with '62.4 %', 'MB / MB · speed · ETA' and stage for the running item, size + open-folder for done, short error + retry for failed. Hover buttons and context menu: pause/cancel, move up/down, retry, remove, copy URL, open in browser, open file/folder. Click selects (never removes); multi-select + Delete; drag reorder; Ctrl+V / context menu paste of URLs. Depends on UI2.",
+      "details": "See docs/ui-redesign.md, 'Target layout'. Replace LeftWidget (QPushButton per item) with a DownloadsPanel: action bar showing the current page title and enabling only fitting actions (Download now / Add to queue / Add playlist with count); QListView on QueueModel with a custom delegate: title elided right (full title + URL in tooltip), status icon/colour, progress bar with '62.4 %', 'MB / MB · speed · ETA' and stage for the running item, size + open-folder for done, short error + retry for failed. Hover buttons and context menu: pause/cancel, move up/down, retry, remove, copy URL, open in browser, open file/folder. Click selects (never removes); multi-select + Delete; drag reorder; Ctrl+V / context menu paste of URLs. Depends on UI2. Done 08.12.2026: src/widgets/downloads/ replaces widgets/left.py (deleted): page.py (classify_page: blank/other/video/playlist/video in playlist, canonical video URL, playlist id; urls_from_text), rows.py (row text '62.4 % · video 1/2', '30.1 / 48.2 MB · 3.4 MB/s · 0:05 left', 'Done · 48.2 MB', 'Failed: <error>'; hover and menu actions per status), delegate.py (QueueDelegate paints status icon, title elided right, exact bar or moving bar while starting/merging, hover buttons pause/cancel, move up, resume, retry, open folder, remove; button clicks never change the selection; tooltips title+URL+error), view.py (QueueView: extended selection, Delete, Ctrl+V, drag reorder, links dropped from outside), action_bar.py (page caption and title, Download now / Add to queue ('In the queue') / Add playlist (45) with the playlist read in the background and cached), panel.py (DownloadsPanel wired to QueueManager; context menu with Pause/Cancel/Resume/Retry/Download now/Move up/down/Remove/Copy URL/Open video page/Open file/Show in folder/Paste, multi-row Retry/Remove/Copy; small footer overall bar + Start/Pause until UI4). queue.py: QueueModel drag mime data, QueueManager.move_items. Youtube Downloader.py: old single/playlist/queue bars and their code removed, panel follows the webview, theme/accent passed on. Dark/Light.qss: dead left_widget/button1-4/checklists rules replaced by panel rules. .gitignore un-ignores src/widgets/downloads. Verified: tests/test_downloads_page.py (20) + tests/test_downloads_panel.py (15, offscreen: action bar per page, playlist count, button clicks, click selects, Delete, paste, reorder, context menus, painting of every state with accent pixels, start/pause), whole suite 95 passed; offscreen smoke test of the real main window (YouTube page detected, paste, theme switch, queue saved to a temp file); rendered panel screenshots in Dark and Light checked. Not yet seen in the real window on a screen: UI8.",
       "depends_on": [
         "youtube-downloader-UI2"
       ],
@@ -62,7 +62,7 @@
         "src/widgets/downloads/*",
         "src/Youtube Downloader.py"
       ],
-      "done": null
+      "done": "2026-12-08T10:52:15"
     },
     {
       "id": "youtube-downloader-UI4",

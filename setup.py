@@ -39,7 +39,7 @@ package_data = {
 
 setup(
     name="Youtube Downloader",
-    packages=['downloads', 'utils', 'widgets', 'ytb', '3rd', 'images', 'themes'],
+    packages=['downloads', 'utils', 'widgets', 'widgets.downloads', 'ytb', '3rd', 'images', 'themes'],
     package_dir={'': 'src'},
     package_data=package_data,
     options=options,

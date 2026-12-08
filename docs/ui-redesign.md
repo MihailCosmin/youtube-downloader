@@ -100,6 +100,22 @@ and saves the queue (debounced, atomic write) on every add, remove, move and sta
 
 Duplicates are found by video id (`watch?v=`, `youtu.be/`, `shorts/`, `embed/`, `live/`), so the same video is never queued twice.
 
+## Downloads panel (UI3)
+
+`src/widgets/downloads/` replaces `widgets/left.py`:
+
+| File | What it does |
+|---|---|
+| `page.py` | `classify_page(url, title)`: page kind (`blank`, `other`, `video`, `playlist`, `video_playlist`), cleaned title, canonical video URL, playlist id/URL; `urls_from_text` for pasted or dropped text. No Qt. |
+| `rows.py` | Text of a row (`62.4 % · video 1/2`, `30.1 / 48.2 MB · 3.4 MB/s · 0:05 left`, `Done · 48.2 MB`, `Failed: <error>`), hover buttons and context-menu actions per status. No Qt. |
+| `delegate.py` | `QueueDelegate`: paints the rows (status icon, title elided at the right, bar with exact percent, indeterminate bar while starting or merging, hover buttons), handles the button clicks without touching the selection, tooltips. `RowColors` per theme and accent. |
+| `view.py` | `QueueView` (`QListView`): extended selection, Delete removes the selected rows, Ctrl+V pastes, drag and drop reorders (through `QueueManager.move_items`), links dropped from outside are added. |
+| `action_bar.py` | Caption and title of the browser page; Download now / Add to queue (`In the queue` when queued) / Add playlist (count once read). |
+| `panel.py` | `DownloadsPanel`: wires everything to the `QueueManager`; playlists of a playlist page are read in the background (cached by list id) for the count; small footer (overall bar, Start/Pause) until UI4. |
+
+Hover buttons: running `⏸ ✕`, waiting `▲ ✕`, paused `▶ ✕`, failed/cancelled `↻ ✕`, done `📂 ✕`. Double click on a done row
+opens the file. The QMenu still gets an inline stylesheet (UI6 moves it to the palette).
+
 ## Layout and theme
 
 - `QSplitter` between the downloads panel and the browser instead of widths computed from the screen size; the panel width is

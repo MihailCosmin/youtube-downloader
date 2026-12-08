@@ -1,13 +1,5 @@
 /* /////////////////////////////////////////////////////////////////////////////////////////////////
 Left Side - Download Options */
-[objectName^="left_widget"]  {
-	background-color: red; /* rgb(40, 44, 52); */
-	border: 1px solid rgb(2, 2, 2);
-	text-align: left;
-	padding-left: 44px;
-	color: rgb(0, 0, 0);
-}
-
 #main_window .QWidget {
 	background-color: rgb(40, 44, 52);
 	border: 1px solid rgb(44, 49, 58);
@@ -16,24 +8,70 @@ Left Side - Download Options */
 	color: white;
 }
 
-#left_widget .QPushButton#button1,#button2,#button3,#button4{
-	background-color: #000000;
-	color: #ffffff;
-	border: 1px solid #ffffff;
-	border-radius: 5px;
-}
-
-#left_widget .QPushButton#button1:hover,#button2:hover,#button3:hover,#button4:hover {
+QFrame#downloads_panel {
 	background-color: rgb(40, 44, 52);
+	border: none;
+}
+
+QFrame#downloads_panel QLabel {
+	color: white;
+	background: transparent;
+	border: none;
+	padding: 0px;
+}
+
+QFrame#downloads_panel QLabel#page_caption, QFrame#downloads_panel QLabel#queue_label {
+	color: rgb(154, 160, 170);
+}
+
+QLabel#page_title {
+	font-weight: bold;
+}
+
+QFrame#downloads_panel QPushButton {
+	background-color: rgb(30, 33, 39);
+	color: white;
+	border: 1px solid rgb(70, 75, 86);
+	border-radius: 5px;
+	padding: 4px 8px;
+}
+
+QFrame#downloads_panel QPushButton:hover {
+	background-color: rgb(52, 57, 66);
 	color: red;
 }
 
-#checklists_widget > QPushButton {
-	color: #ffffff;
+QFrame#downloads_panel QPushButton:disabled {
+	color: rgb(110, 116, 126);
+	border: 1px solid rgb(52, 57, 66);
 }
 
-#checklists_widget > QPushButton:hover {
-	color: red;
+QListView#queue_view {
+	background-color: rgb(33, 37, 43);
+	border: 1px solid rgb(52, 57, 66);
+	border-radius: 5px;
+	color: white;
+	outline: none;
+}
+
+#main_window #queue_view .QWidget {
+	background-color: transparent;
+	border: none;
+	padding: 0px;
+}
+
+QProgressBar#overall_bar {
+	background-color: rgb(33, 37, 43);
+	border: 1px solid rgb(70, 75, 86);
+	border-radius: 5px;
+	color: white;
+	text-align: center;
+	min-height: 22px;
+}
+
+QProgressBar#overall_bar::chunk {
+	background-color: rgb(78, 84, 96);
+	border-radius: 4px;
 }
 
 QFrame[objectName^="left_menu_frame"] {

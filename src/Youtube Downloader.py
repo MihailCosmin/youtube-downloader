@@ -54,17 +54,11 @@ setup_logging()
 
 from ytb.youtube import YoutubeDLP
 from ytb.presets import DEFAULT_PRESET
-from downloads.progress import DONE, FAILED, PAUSED, CANCELLED, PROCESSING, WAITING
-from downloads.progress import format_percent
-from downloads.progress import progress_text
 from downloads.queue import QueueManager
-from downloads.queue import clean_page_title
-
-from utils.thread import Worker
 
 from widgets.center import CenterWidget
 from widgets.settings import SettingsWidget
-from widgets.left import LeftWidget
+from widgets.downloads import DownloadsPanel
 from widgets.right import RightWidget
 from widgets.title_bar import TitleBar
 from widgets.left_menu import LeftMenu
@@ -106,7 +100,6 @@ class YoutubeDownloader(QMainWindow):
         self.queue_manager = QueueManager(self.ydl.download_video, prepare=self._pass_config,
                                           store_path=QUEUE_FILE, pool=self.threadpool, parent=self)
         self.queue_manager.load()
-        self._single_item_id = None  # item started with "Download Current Video" (its own bar)
 
         self.setObjectName(u"main_window")
 
@@ -129,18 +122,20 @@ class YoutubeDownloader(QMainWindow):
         self.settings_widget = SettingsWidget(parent=self)
         self.settings_widget.setObjectName(u"settings_widget")
 
-        self.left_widget = LeftWidget(parent=self)
-        self.left_widget.setObjectName(u"left_widget")
+        # Downloads panel: action bar for the browser page, the queue list, start/pause
+        self.downloads_panel = DownloadsPanel(self.queue_manager, read_playlist=self.ydl.get_playlist_entries,
+                                              pool=self.threadpool, notify=self._notify,
+                                              open_page=self._open_page, parent=self)
+        self.downloads_panel.setMinimumWidth(self.left_width)
+        self.downloads_panel.setMaximumWidth(self.left_width)
 
         self.right_widget = RightWidget(parent=self)
-
-        self.queue_manager.item_progress.connect(self._item_progress_update)
-        self.queue_manager.running_changed.connect(self._queue_running_changed)
-        self.queue_manager.queue_finished.connect(self._queue_finished)
+        self.downloads_panel.attach_browser(self.webview)
+        self._apply_panel_theme()
 
         self.left_menu_frame = LeftMenu(parent=self)
         self.app_layout.addWidget(self.left_menu_frame)
-        self.app_layout.addWidget(self.left_widget)
+        self.app_layout.addWidget(self.downloads_panel)
         self.app_layout.addWidget(self.settings_widget)
         self.app_layout.addWidget(self.right_widget)
 
@@ -186,8 +181,8 @@ class YoutubeDownloader(QMainWindow):
         if self.settings_widget.width() != 0:
             self.settings_widget.setMinimumWidth(0)
             self.settings_widget.setMaximumWidth(0)
-            self.left_widget.setMaximumWidth(0)
-            self.left_widget.setMinimumWidth(0)
+            self.downloads_panel.setMaximumWidth(0)
+            self.downloads_panel.setMinimumWidth(0)
             self.right_widget.setMaximumWidth(self.right_width + self.left_width)
             self.right_widget.setMinimumWidth(self.right_width + self.left_width)
             self.central_widget.setMaximumWidth(QApplication.primaryScreen().size().width())
@@ -205,8 +200,8 @@ class YoutubeDownloader(QMainWindow):
             self.webview.setMinimumWidth(0)
             self.setMaximumWidth(QApplication.primaryScreen().size().width())
             self.setMinimumWidth(QApplication.primaryScreen().size().width())
-            self.left_widget.setMaximumWidth(0)
-            self.left_widget.setMinimumWidth(0)
+            self.downloads_panel.setMaximumWidth(0)
+            self.downloads_panel.setMinimumWidth(0)
             self.right_widget.setMaximumWidth(0)
             self.right_widget.setMinimumWidth(0)
             self.animation = QPropertyAnimation(self.settings_widget, b"minimumWidth")
@@ -251,16 +246,16 @@ class YoutubeDownloader(QMainWindow):
                 pass
 
     def toggle_downloads(self):
-        if self.left_widget.width() != 0:
-            self.left_widget.setMinimumWidth(0)
+        if self.downloads_panel.width() != 0:
+            self.downloads_panel.setMinimumWidth(0)
             self.central_widget.setMaximumWidth(QApplication.primaryScreen().size().width())
             self.central_widget.setMinimumWidth(QApplication.primaryScreen().size().width())
             self.setMaximumWidth(QApplication.primaryScreen().size().width())
             self.setMinimumWidth(QApplication.primaryScreen().size().width())
 
-            self.animation = QPropertyAnimation(self.left_widget, b"maximumWidth")
+            self.animation = QPropertyAnimation(self.downloads_panel, b"maximumWidth")
             self.animation.setDuration(500)
-            self.animation.setStartValue(self.left_widget.width())
+            self.animation.setStartValue(self.downloads_panel.width())
             self.animation.setEndValue(0)
             self.animation.setEasingCurve(QEasingCurve.InOutQuart)
             self.animation.start()
@@ -270,7 +265,7 @@ class YoutubeDownloader(QMainWindow):
         else:
             self.settings_widget.setMinimumWidth(0)
             self.settings_widget.setMaximumWidth(0)
-            self.animation = QPropertyAnimation(self.left_widget, b"minimumWidth")
+            self.animation = QPropertyAnimation(self.downloads_panel, b"minimumWidth")
             self.animation.setDuration(500)
             self.animation.setStartValue(0)
             self.animation.setEndValue(self.left_width)
@@ -293,51 +288,6 @@ class YoutubeDownloader(QMainWindow):
         self.right_widget.setMaximumWidth(self.right_width)
         self.right_widget.setMinimumWidth(self.right_width)
 
-    def _download_queue(self):
-        """'Download Queue' starts the queue; while it runs the button pauses it."""
-        manager = self.queue_manager
-        if manager.running:
-            manager.pause()
-            return
-        if not manager.items():
-            self.bubble.setText("Queue is empty")
-            self.bubble.show()
-        elif not manager.start():
-            self.bubble.setText("Everything in the queue is already downloaded")
-            self.bubble.show()
-        else:
-            bar = self.left_widget.loading_bar_queue
-            bar.show()
-            bar.setTextVisible(True)
-            self._update_queue_bar()
-
-    def _queue_running_changed(self, running: bool):
-        self.left_widget.set_queue_running(running)
-        if running:
-            self.left_widget.loading_bar_queue.show()
-            self._update_queue_bar()
-
-    def _queue_finished(self, done: int, failed: int):
-        bar = self.left_widget.loading_bar_queue
-        bar.setTextVisible(True)
-        bar.setValue(100)
-        bar.setFormat(f"Done, {failed} failed" if failed else "Done")
-        if done + failed > 1 or failed:
-            self.bubble.setText(f"Queue finished: {done} done, {failed} failed" if failed
-                                else f"Queue finished: {done} done")
-            self.bubble.show()
-
-    def _update_queue_bar(self, state: dict = None):
-        """Queue bar: items finished / items and the overall percent; the running item in the tooltip."""
-        bar = self.left_widget.loading_bar_queue
-        finished, total, percent = self.queue_manager.overall_progress()
-        bar.setTextVisible(True)
-        bar.setValue(int(percent))
-        bar.setFormat(f"{finished}/{total} · {int(percent)} %")
-        item = self.queue_manager.find(self.queue_manager.current_id or "")
-        if item is not None and state is not None:
-            bar.setToolTip(f"{item.title or item.url}\n{self._progress_details(state)}")
-
     def _pass_config(self):
         self.ydl.apply_preset(self.config.get('preset', (DEFAULT_PRESET, False))[0])
         for key, value in self.config.items():
@@ -347,102 +297,21 @@ class YoutubeDownloader(QMainWindow):
                 except ValueError:
                     self.ydl.update_dl_ops(key, value[0])
 
-    def _download_single_video(self):
-        """'Download Current Video': the video goes to the top of the queue and starts now."""
-        url = self._get_current_url()
-        if url in ("", "about:blank", "https://www.youtube.com/") or "https://www.youtube.com/feed/" in url:
-            self.bubble.setText("Please select a video")
-            self.bubble.show()
-        elif not self.ydl.check_if_url_is_playlist(url):
-            item = self.queue_manager.download_now(url, clean_page_title(self._get_title_of_current_url()))
-            self._single_item_id = item.id
-            bar = self.left_widget.loading_bar_single
-            bar.show()
-            bar.setTextVisible(True)
-            bar.setFormat("Starting...")
-            bar.setValue(0)
-        else:
-            self.bubble.setText("URL is a playlist")
-            self.bubble.show()
-
-    def _download_playlist(self):
-        """Read the playlist of the current page and add its videos to the download queue."""
-        url = self._get_current_url()
-        if url == "https://www.youtube.com/":
-            self.bubble.setText("URL is not a YouTube playlist")
-            self.bubble.show()
-        elif self.ydl.check_if_url_is_playlist(url):
-            bar = self.left_widget.loading_bar_playlist
-            bar.show()
-            bar.setTextVisible(True)
-            bar.setFormat("Reading...")
-            bar.setValue(0)
-            self.playlist_worker = Worker(
-                self.ydl.get_playlist_entries,
-                url,
-                progress=False,
-                console=False,
-            )
-            self.playlist_worker.signals.result.connect(self._playlist_loaded)
-            self.playlist_worker.signals.error.connect(self._playlist_failed)
-            self.threadpool.start(self.playlist_worker)
-        else:
-            self.bubble.setText("URL is not a playlist")
-            self.bubble.show()
-
-    def _playlist_loaded(self, entries):
-        added = self.queue_manager.add_entries(entries)
-        bar = self.left_widget.loading_bar_playlist
-        bar.setTextVisible(True)
-        bar.setValue(100)
-        bar.setFormat(f"{added} added")
-        self.bubble.setText(f"{added} of {len(entries)} playlist videos added to the queue")
+    def _notify(self, text: str):
+        self.bubble.setText(text)
         self.bubble.show()
 
-    def _playlist_failed(self, error):
-        bar = self.left_widget.loading_bar_playlist
-        bar.setTextVisible(True)
-        bar.setFormat("Failed (see log)")
+    def _open_page(self, url: str):
+        self.webview.setUrl(QUrl(url))
 
-    def _get_current_url(self):
-        return self.webview.url().toString().strip()
+    def _apply_panel_theme(self, theme: str = None, accent: str = None):
+        self.downloads_panel.set_theme((theme or self.config['theme'][0]).lower() == "dark",
+                                       accent or self.config['accent'][0])
 
-    def _get_title_of_current_url(self):
-        return self.webview.title()
-
-    @staticmethod
-    def _progress_details(state: dict) -> str:
-        """'62.4 % · video 1/2 · 30.1 / 48.2 MB · 3.4 MB/s · 0:05 left'"""
-        parts = (format_percent(state.get('percent')), state.get('stage'), progress_text(state), state.get('error'))
-        return " · ".join(part for part in parts if part)
-
-    END_TEXT = {DONE: "Done", FAILED: "Failed (see log)", PAUSED: "Paused", CANCELLED: "Cancelled", WAITING: "Waiting"}
-
-    def _item_progress_update(self, item_id: str, state: dict):
-        """The single-video bar shows its item: exact percent, the postprocessing stage
-        ('merging') or how it ended; the queue bar the whole queue. Details in the tooltips."""
-        if self.queue_manager.running or state.get('status') in (DONE, FAILED):
-            self._update_queue_bar(state)
-        if item_id != self._single_item_id:
-            return
-        bar = self.left_widget.loading_bar_single
-        bar.setTextVisible(True)
-        status = state.get('status')
-        if status in self.END_TEXT:
-            if status == DONE:
-                bar.setValue(100)
-            bar.setFormat(self.END_TEXT[status])
-        elif status == PROCESSING:
-            bar.setValue(100)
-            bar.setFormat(state.get('stage') or "processing")
-        elif state.get('percent') is not None:
-            bar.setValue(int(state['percent']))
-            bar.setFormat(format_percent(state['percent']))
-        bar.setToolTip(self._progress_details(state))
     def back_button_clicked(self):
         if self.settings_widget.width() != 0:
             self.toggle_settings()
-        elif self.left_widget.width() != 0:
+        elif self.downloads_panel.width() != 0:
             self.toggle_downloads()
         else:
             self.webview.back()
@@ -492,6 +361,7 @@ class YoutubeDownloader(QMainWindow):
             self.change_accent(self.config['accent'][0])
         else:
             self.setStyleSheet(stylesheet)
+        self._apply_panel_theme(theme=theme)
 
     def change_accent(self, accent: str):
         with open(f"src/themes/{self.config['theme'][0]}.qss", "r", encoding="utf-8") as _:
@@ -511,6 +381,7 @@ class YoutubeDownloader(QMainWindow):
                 with open(f"src/images/icons/{svg}", "w", encoding="utf-8") as _:
                     _.write(svg_data)
         self.setStyleSheet(stylesheet)
+        self._apply_panel_theme(accent=accent)
 
     def change_download_location(self, location: str):
         pass
