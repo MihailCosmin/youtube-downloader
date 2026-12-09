@@ -17,6 +17,8 @@ THEMES_DIR = Path(__file__).resolve().parent
 if not (THEMES_DIR / "template.qss").is_file():  # frozen exe: the app runs from its folder, like the other paths
     THEMES_DIR = Path("src/themes").resolve()
 ICONS_DIR = THEMES_DIR.parent / "images" / "icons"
+if not ICONS_DIR.is_dir():  # frozen: theme.py sits in lib/themes, the data files are under src/ next to the exe
+    ICONS_DIR = Path("src/images/icons").resolve()
 
 ACCENTS = {  # name -> colour; the settings combo offers these names
     "red": "#ff0000", "blue": "#1030ff", "green": "#2ecc71", "yellow": "#f1c40f",
