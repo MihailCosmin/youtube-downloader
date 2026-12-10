@@ -1,3 +1,101 @@
+-------------------- 10.12.2026 09:19 start -----------------------------
+The new app is written in `ytd/`; the first release build of the Rust shell is still running. Type check shows 0 errors and 8/8 tests pass. When the build finishes I'll try the app, commit, push and ask the helper for the Linux build.
+
+Background process running, do not send next task
+-------------------- 10.12.2026 09:19 end -------------------------------
+
+-------------------- 09.12.2026 19:21 start -----------------------------
+## Current state
+PySide6 app, one 336-line window, `src/downloads/` (queue, progress), bundled ffmpeg, PyInstaller build. One URL at a time, few format choices, no way to reach yt-dlp's full options.
+
+## Part 1: UI platform options
+
+| # | Stack | Look and feel | Install and size | Cost to you |
+|---|---|---|---|---|
+| **A** | **Tauri 2 + Svelte/TypeScript**, yt-dlp and ffmpeg as sidecars | Modern web UI, native window, dark and light themes, smooth lists with thousands of playlist rows | ~10 MB shell (+ ~40 MB yt-dlp and ffmpeg), single installer | New language (Rust shell is thin; nearly all code is TypeScript) |
+| **B** | **Local web UI**: Python (FastAPI) server and browser page, tray icon | Full browser UI. It can also run on a NAS or Pi and be used from your phone | Smallest. Reuses your Python and the yt-dlp library | The browser is your window; there is no native feel |
+| **C** | **Flutter desktop** (Dart) | Polished and consistent, also builds for Android | ~25 MB | Dart is yet another language; weaker at a huge options form |
+| **D** | **Textual TUI + CLI** (Python) | Terminal only, keyboard-driven and fast | Tiny | Not a GUI, which is probably not what you want |
+| **E** | **Stay on Qt**, but rebuild with QML | Fluid and native | ~80 MB, as now | Heavy, and you said you want something besides Qt |
+
+**My recommendation: A (Tauri + Svelte).** The expert panel is a big, searchable, schema-driven form, and web UI does that best. Because the core engine is a separate process speaking JSON, option B comes almost for free later, as a headless or remote mode.
+
+## Part 2: Organization (the same for any stack)
+
+**Architecture**
+```
+UI (Tauri/Svelte)  <-- JSON events -->  engine (yt-dlp, run as a subprocess)
+                                        ffmpeg, deno (the JS solver you just enabled)
+```
+- The engine is `yt-dlp` itself, run as a subprocess with `--progress-template` and `--dump-json`. It needs no wrapper library and is never stale, because it self-updates with `yt-dlp -U`.
+- One download queue with persistent state (SQLite): pause, resume, retry, concurrency 1–N, survives restarts.
+
+**Screens**
+1. **Download (default).** One big box: paste or drop any URL (or several, one per line). The app detects video, playlist or channel and fetches metadata immediately. Below it are three presets: **Video**, **Audio**, **Custom**.
+2. **Playlist view.** Checkable table with thumbnails, durations and a range filter (`3-10`, `not downloaded`, `search title`), a "select all" toggle and a "download selected" button. It keeps an archive file so a re-run only fetches new items, and it can subscribe to a playlist to check it periodically.
+3. **Queue and history.** Live progress, speed, ETA, per-item log, retry, open folder, and a history search.
+4. **Presets.** Named, saved format and option bundles, for example "MP3 320 with cover and tags", "1080p MP4 for TV" and "Archive best + subs + metadata". They can be applied in one click and set as the default.
+5. **Expert mode.** The complete yt-dlp option set, generated from `yt-dlp --help` / the options table, so it stays in sync with each yt-dlp version:
+   - Grouped by yt-dlp's own sections (General, Network, Geo, Video Selection, Download, Filesystem, Thumbnail, Verbosity, Workarounds, Video Format, Subtitles, Authentication, Post-Processing, SponsorBlock, Extractor).
+   - Search box, a type-appropriate control for each option, and a tooltip with the original help text.
+   - A live command-line preview you can copy, plus import and export of a yt-dlp config file. A raw "extra args" line sits beside the form for anything unusual.
+   - Scopes: global defaults, per-preset, and per-job override.
+6. **Settings.** Output folder and filename template (with a builder), cookies from browser, proxy, rate limit, ffmpeg and deno paths, yt-dlp update channel (stable/nightly), theme, language.
+
+**Formats**
+- Video: a quality picker built from the real format list (the resolution, codec, fps and HDR you pick, not a fixed menu). Containers: mp4, mkv, webm, mov. Options for codec re-encode (H.264, H.265, AV1) and for embedding subtitles, chapters, thumbnails and metadata.
+- Audio: mp3, m4a/aac, opus, flac, wav, ogg, alac, with bitrate and quality choices. Optional cover art, tags and chapter splitting.
+- "Format table" view for experts: every stream with its format ID, so you can pick or merge them (e.g. `137+140`) by hand.
+
+**Speed shortcuts**
+- Global hotkey and clipboard watcher ("a URL was copied; download as the last-used preset?").
+- Drag a link into the window or onto a tray icon.
+- Browser extension or a `ytdl://` protocol handler (phase 2).
+- CLI companion: `ytd <url> -p mp3`, which uses the same engine and queue.
+
+**Proposed layout of the code**
+```
+engine/    yt-dlp sidecar wrapper: spawn, parse JSON progress, options schema, queue (SQLite)
+ui/        Svelte app: screens above
+src-tauri/ window, tray, hotkey, clipboard, sidecar bundling, auto-update
+```
+
+## Decisions I need from you
+1. **Stack:** A (recommended), B, C, D or E?
+2. **Scope for the first build:** everything above, or leave the subscriptions, browser extension and `ytdl://` handler for a second phase? (I recommend phase 2.)
+3. **Platforms:** Windows only, or also Linux and macOS?
+4. **Existing Qt app:** keep it until the new one works, then delete it, or replace it right away?
+
+Tell me your picks and I will build it.
+
+No background process, next task can be sent
+-------------------- 09.12.2026 19:21 end -------------------------------
+
+-------------------- 09.12.2026 19:01 start -----------------------------
+The exe now starts. I rebuilt it, launched it, and it was still running after 10 seconds with no errors in the log.
+
+**Cause:** `src/themes/theme.py` looks for its icons next to the `themes` folder. In the built exe that folder is `lib/themes`, so it looked in `lib/images/icons`, which doesn't exist. The SVGs failed to load, which gave a `ZeroDivisionError` in `tint_pixmap` and killed the app at startup.
+
+**Fix:** if that icons folder is missing, it now falls back to `src/images/icons` next to the exe. I committed and pushed this as `ec28ef8`. The new exe is in `build/exe.win-amd64-3.11`. I only checked that it starts, not that the icons draw correctly.
+
+I left `claude_answers.md` uncommitted because another session has already taken it over.
+
+No background process, next task can be sent
+-------------------- 09.12.2026 19:01 end -------------------------------
+
+-------------------- 08.12.2026 11:39 start -----------------------------
+N1 is implemented, committed and pushed, but I couldn't run it against YouTube. `yt_dlp` isn't installed in any Python on this machine, so I only checked that `src/ytb/youtube.py` compiles.
+
+- **Change:** a new `js_challenge_opts()` in `src/ytb/youtube.py` is applied to all three yt-dlp option sets. It turns on `remote_components: ['ejs:github']`, so the solver script downloads from GitHub when `yt-dlp-ejs` isn't installed. It also points `js_runtimes` at `src/3rd/deno.exe` when that file exists. Otherwise yt-dlp looks for deno on PATH. Deno 2.9.7 is on PATH on this machine.
+- **Warnings:** yt-dlp warnings already go to `ytdl.yt_dlp` in the log file through `YtdlpLogger`, so I changed nothing there. The GUI does not show them.
+- **Frozen exe:** `deno.exe` is about 100 MB, so I didn't commit it. To ship it, copy it into `src/3rd` before building, since `build_exe.py` copies that folder. Without it, the exe relies on deno being on the user's PATH.
+- **Other commits:** the same commit includes the pending `claude_answers.md` and `tasklist.json` changes from earlier sessions. The N1 Done note in `tasklist.json` records the above.
+
+Decision for you: should I add `deno.exe` to `src/3rd` and commit it (about 100 MB, or Git LFS), or leave it out and have users install deno? I recommend leaving it out for now. Say which you want and I'll do it.
+
+No background process, next task can be sent
+-------------------- 08.12.2026 11:39 end -------------------------------
+
 -------------------- 08.12.2026 11:37 start -----------------------------
 I did not run N2. This session has no AutoMonkey MCP tools (`mcp__automonkey__*`). UI8 hit the same problem.
 
