@@ -1,0 +1,31 @@
+{
+  "name": "ytd",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "binaries": "node scripts/fetch-binaries.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^22.20.7",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-global-shortcut": "^2.4.1",
+    "@tauri-apps/plugin-opener": "^2.7.3"
+  }
+}

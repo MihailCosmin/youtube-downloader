@@ -1,0 +1,38 @@
+// One App instance for the whole UI. The engine mutates plain objects; `ui.rev` tells
+// the components to read them again (at most ~7 times a second).
+import { App } from '../engine/app';
+
+export type View = 'download' | 'queue' | 'history' | 'subs' | 'presets' | 'expert' | 'settings';
+
+export const app = new App();
+export const ui = $state({
+  rev: 0,
+  ready: false,
+  view: 'download' as View,
+  /** text in the big URL box (kept while switching views) */
+  input: '',
+  toast: '',
+  /** URL seen in the clipboard, waiting for the user's yes */
+  clip: ''
+});
+
+let pending = false;
+app.onChange = () => {
+  if (pending) return;
+  pending = true;
+  setTimeout(() => { pending = false; ui.rev++; }, 150);
+};
+
+let toastTimer: ReturnType<typeof setTimeout>;
+export function toast(text: string) {
+  ui.toast = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { ui.toast = ''; }, 6000);
+}
+
+/** Run an action and show its error instead of losing it. */
+export async function guard<T>(f: () => Promise<T> | T): Promise<T | undefined> {
+  try { return await f(); } catch (e) { toast(e instanceof Error ? e.message : String(e)); return undefined; }
+}
+
+export const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));

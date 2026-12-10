@@ -1,0 +1,105 @@
+// Everything that ties the app to the desktop: window, tray, hotkey, clipboard, links, theme.
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut';
+import { backend, setBackend } from '../engine/backend';
+import { parseLaunchArgs } from '../engine/launch';
+import { extractUrls } from '../engine/probe';
+import { tauriBackend } from '../tauri';
+import { app, guard, toast, ui } from './store.svelte';
+
+export function downloadUrls(urls: string[], presetId = '') {
+  if (!urls.length) return;
+  const preset = app.presets.find(p => p.id === presetId || p.name === presetId) ?? app.preset(app.settings.defaultPreset);
+  const n = app.addUrls(urls, preset).length;
+  toast(n ? `Added ${n} to the queue (${preset.name})` : 'Already in the queue');
+}
+
+async function downloadClipboard() {
+  const urls = extractUrls(await backend().readClipboard());
+  if (urls.length) downloadUrls(urls);
+  else toast('No link in the clipboard');
+}
+
+function handleArgs(argv: string[]) {
+  const r = parseLaunchArgs(argv);
+  downloadUrls(r.urls, r.preset);
+}
+
+let hotkey = '';
+async function applyHotkey() {
+  const wanted = app.settings.hotkey.trim();
+  if (wanted === hotkey) return;
+  hotkey = wanted;
+  await unregisterAll();
+  if (wanted) {
+    await register(wanted, e => { if (e.state === 'Pressed') void guard(downloadClipboard); })
+      .catch(err => toast(`Hotkey ${wanted}: ${err}`));
+  }
+}
+
+export function applyTheme() {
+  const t = app.settings.theme;
+  const light = t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+}
+
+/** Called after a settings change. */
+export function applySettings() {
+  applyTheme();
+  void guard(applyHotkey);
+}
+
+function watchClipboard() {
+  let last: string | null = null;
+  setInterval(async () => {
+    if (!app.settings.clipboardWatch) { last = null; return; }
+    const text = await backend().readClipboard();
+    // what was already there when watching began is not news
+    if (last !== null && text !== last) {
+      const urls = extractUrls(text);
+      if (urls.length && text.trim().startsWith('http') && !ui.input.includes(urls[0])) ui.clip = urls.join('\n');
+    }
+    last = text;
+  }, 1500);
+}
+
+function acceptDrops() {
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => {
+    e.preventDefault();
+    const text = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '';
+    const urls = extractUrls(text);
+    if (urls.length) { ui.input = urls.join('\n'); ui.view = 'download'; }
+  });
+}
+
+async function quit() {
+  await app.queue.shutdown();
+  await app.flush();
+  await invoke('quit');
+}
+
+export async function start() {
+  setBackend(tauriBackend(() => ({
+    'yt-dlp': app.settings.ytdlpPath, ffmpeg: app.settings.ffmpegPath, deno: app.settings.denoPath
+  })));
+  await app.init();
+  ui.ready = true;
+  ui.rev++;
+  applySettings();
+  acceptDrops();
+  watchClipboard();
+  await listen<string[]>('launch', e => handleArgs(e.payload));
+  await listen('tray-paste', () => void guard(downloadClipboard));
+  await listen('quit-requested', () => void guard(quit));
+  await getCurrentWindow().onCloseRequested(async e => {
+    e.preventDefault();
+    if (app.settings.closeToTray) await getCurrentWindow().hide();
+    else await quit();
+  });
+  handleArgs(await invoke<string[]>('launch_args'));
+  void app.checkDueSubscriptions();
+  setInterval(() => void app.checkDueSubscriptions(), 5 * 60_000);
+}

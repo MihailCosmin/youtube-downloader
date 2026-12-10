@@ -1,0 +1,48 @@
+:root {
+  --bg: #14161a; --panel: #1c1f25; --panel2: #252932; --line: #313743; --fg: #e6e8ec; --dim: #8d95a5;
+  --accent: #e5484d; --accent-fg: #fff; --ok: #3dd68c; --bad: #ff6369;
+  color-scheme: dark;
+  font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+:root[data-theme="light"] {
+  --bg: #f4f5f7; --panel: #fff; --panel2: #eceef2; --line: #d5d9e0; --fg: #1a1d23; --dim: #646c7a;
+  --ok: #18794e; --bad: #cd2b31;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+input[type="text"], input[type="number"], input[type="search"], select, textarea {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0;
+}
+input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type="checkbox"] { accent-color: var(--accent); }
+button {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+  white-space: nowrap;
+}
+button:hover:not(:disabled) { border-color: var(--dim); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+button.small { padding: 2px 8px; font-size: 12px; }
+button.on { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.dim { color: var(--dim); }
+.bad { color: var(--bad); }
+.ok { color: var(--ok); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.fields label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--dim); }
+.fields label > :is(input, select) { color: var(--fg); font-size: 14px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.view { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; }
+.scroll { overflow: auto; min-height: 0; }
+.thumb { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: var(--panel2); flex: none; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+pre.cmd {
+  margin: 0; padding: 8px 10px; background: var(--panel2); border-radius: 6px; white-space: pre-wrap;
+  word-break: break-all; font-size: 12px; max-height: 120px; overflow: auto; user-select: all;
+}

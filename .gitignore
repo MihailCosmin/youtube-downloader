@@ -139,3 +139,6 @@ config/
 data/
 # App log
 youtube_downloader.log*
+
+# The Tauri app: its lib folder is source code
+!ytd/src/lib/

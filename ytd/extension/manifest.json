@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "YT Downloader",
+  "version": "0.1.0",
+  "description": "Send the current page or a link to YT Downloader.",
+  "permissions": ["contextMenus", "activeTab", "scripting"],
+  "action": { "default_title": "Download this page with YT Downloader" },
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
+  "browser_specific_settings": { "gecko": { "id": "ytd@micomu.ro" } }
+}
