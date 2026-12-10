@@ -177,12 +177,62 @@
     {
       "id": "youtube-downloader-N3",
       "section": "main",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "opus",
       "effort": "high",
       "short": "New desktop app in Tauri + Svelte (ytd/), all screens and expert mode",
-      "details": "Tauri 2 + Svelte app in ytd/ chosen by the user (option A): download/probe screen with format table, playlist selection, queue (parallel, pause/resume/retry, persisted), history, subscriptions, presets, expert mode generated from yt-dlp --help, settings, tray, hotkey, clipboard watch, drag and drop, ytdl:// links, command line, browser extension, bundled yt-dlp/deno/ffmpeg. Windows and Linux. The PySide6 app stays until this one is accepted. Linux build: through wb helper.",
+      "details": "Tauri 2 + Svelte app in ytd/ chosen by the user (option A): download/probe screen with format table, playlist selection, queue (parallel, pause/resume/retry, persisted), history, subscriptions, presets, expert mode generated from yt-dlp --help, settings, tray, hotkey, clipboard watch, drag and drop, ytdl:// links, command line, browser extension, bundled yt-dlp/deno/ffmpeg. Windows and Linux. The PySide6 app stays until this one is accepted. Linux build: through wb helper. Done 10.12.2026: built in ytd/; npm test 8/8, svelte-check 0 errors, tauri build gives ytd_0.1.0_x64-setup.exe (109.5 MB). Verified in the running Windows app (driven through the WebView2 debug port): video probe and format table, video download, MP3 320k with cover and tags, playlist of 182 entries with range selection, expert search and command preview, history confirm, light theme, bundled tool paths. Left: see youtube-downloader-N4, N5, N6, N7.",
+      "done": "2026-12-10T09:47:25"
+    },
+    {
+      "id": "youtube-downloader-N4",
+      "section": "validation",
+      "status": "todo",
+      "group": "",
+      "model": "sonnet",
+      "effort": "medium",
+      "short": "ytd: check tray, hotkey, drag-and-drop, copied-link banner, ytdl:// and extension",
+      "details": "Not exercised in N3 (needs real mouse, clipboard and an installed app): install ytd_0.1.0_x64-setup.exe, then tray menu, Ctrl+Shift+Y, dropping a link on the window, the copied-link banner, close to tray, 'ytd <url> -p audio-mp3-320' into the running app, a ytdl:// link, the browser extension in ytd/extension, a subscription check, config import/export, pause/resume of a large video.",
+      "depends_on": [
+        "youtube-downloader-N3"
+      ],
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-N5",
+      "section": "rework",
+      "status": "todo",
+      "group": "",
+      "model": "sonnet",
+      "effort": "high",
+      "short": "ytd: update the app itself from GitHub releases",
+      "details": "Continues N3. The app updates yt-dlp but not itself. Tauri updater plugin: needs a signing key pair kept outside the repo and releases published with gh from this machine (CI is local only).",
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-N6",
+      "section": "rework",
+      "status": "todo",
+      "group": "",
+      "model": "sonnet",
+      "effort": "medium",
+      "short": "ytd: interface language setting (English only today)",
+      "details": "Continues N3. The proposal listed a language option; which languages is the user's choice. Move the UI strings to a table and add the setting.",
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-N7",
+      "section": "validation",
+      "status": "todo",
+      "group": "",
+      "model": "sonnet",
+      "effort": "medium",
+      "short": "ytd: build and start the app on Linux (.deb, AppImage)",
+      "details": "Continues N3. Asked through wb helper (requests Hh8q27v and Hh8w8wr). Raspberry Pi arm64 on 10.12.2026: npm ci, binaries, 8/8 tests and svelte-check pass; tauri build not run there (no sudo for the GTK -dev packages). Waiting for the x86_64 machine 'ubuntu'.",
+      "depends_on": [
+        "youtube-downloader-N3"
+      ],
       "done": null
     }
   ]

@@ -1,3 +1,21 @@
+-------------------- 10.12.2026 09:40 start -----------------------------
+The rebuild with the path fix is running. I added three follow-up tasks: N4 (check tray, hotkey, drag and drop and the extension on a real desktop), N5 (app self-update) and N6 (interface language).
+
+Background process running, do not send next task
+-------------------- 10.12.2026 09:40 end -------------------------------
+
+-------------------- 10.12.2026 09:39 start -----------------------------
+The `\\?\` fix is in `engine.rs`; I'll rebuild once the running installer compression finishes. The Linux build requests are with the helpers: the Pi passed npm test 8/8 and check with 0 errors but can't build the app without sudo, and `ubuntu` hasn't answered yet.
+
+Background process running, do not send next task
+-------------------- 10.12.2026 09:39 end -------------------------------
+
+-------------------- 10.12.2026 09:33 start -----------------------------
+The rebuild with the fixes is still running; when it finishes I'll re-test the confirm dialog and the remaining screens. The code is pushed (`b584090`), and the Linux build request is queued for `cassianmuteanu` (it has not started yet).
+
+Background process running, do not send next task
+-------------------- 10.12.2026 09:33 end -------------------------------
+
 -------------------- 10.12.2026 09:19 start -----------------------------
 The new app is written in `ytd/`; the first release build of the Rust shell is still running. Type check shows 0 errors and 8/8 tests pass. When the build finishes I'll try the app, commit, push and ask the helper for the Linux build.
 

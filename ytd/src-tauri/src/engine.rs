@@ -41,6 +41,14 @@ fn on_path(name: &str) -> Option<PathBuf> {
     std::env::split_paths(&path).map(|d| d.join(name)).find(|p| p.is_file())
 }
 
+/// Windows resource paths start with \\?\, which yt-dlp and deno do not understand everywhere.
+fn plain(p: PathBuf) -> PathBuf {
+    match p.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        Some(s) if !s.starts_with("UNC\\") => PathBuf::from(s),
+        _ => p,
+    }
+}
+
 /// The program to run for a tool: the user's path, then the app's own copy, then PATH.
 /// The bundled yt-dlp is copied to the data folder first, so that it can update itself.
 pub fn resolve(app: &AppHandle, tool: &str, custom: Option<&str>) -> Result<PathBuf, String> {
@@ -55,7 +63,7 @@ pub fn resolve(app: &AppHandle, tool: &str, custom: Option<&str>) -> Result<Path
         .path()
         .resource_dir()
         .ok()
-        .map(|d| d.join("binaries").join(&name))
+        .map(|d| plain(d.join("binaries").join(&name)))
         .filter(|p| p.is_file());
     if tool == "yt-dlp" {
         if let Ok(data) = app.path().app_data_dir() {
