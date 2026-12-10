@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildJobArgs, presetArgs } from '../src/lib/engine/args';
 import { exportConfig, importConfig } from '../src/lib/engine/config';
@@ -8,6 +9,7 @@ import { ProgressParser } from '../src/lib/engine/progress';
 import { selectByQuery } from '../src/lib/engine/ranges';
 import { shellSplit } from '../src/lib/engine/shell';
 import { nodeBackend } from './nodeBackend';
+import { testDir } from './tmp';
 
 const preset = (id: string) => BUILTIN_PRESETS.find(p => p.id === id)!;
 
@@ -61,7 +63,7 @@ describe('playlist selection', () => {
 
 describe('expert mode', () => {
   it('reads every option of the installed yt-dlp and round-trips a config file', async () => {
-    const b = nodeBackend('D:/ClaudeTemp/youtube-downloader/units');
+    const b = nodeBackend(testDir('units'));
     const help = await b.run('yt-dlp', ['--help']);
     const schema = parseHelp(help.stdout);
     const count = schema.sections.reduce((n, s) => n + s.options.length, 0);
@@ -74,5 +76,6 @@ describe('expert mode', () => {
     expect(expert).toMatchObject({ '--limit-rate': '5M', '--no-mtime': true });
     expect(extra).toBe('--unknown 1');
     expect(importConfig(exportConfig(expert), schema).expert).toEqual(expert);
+    rmSync(testDir('units'), { recursive: true, force: true });
   });
 });

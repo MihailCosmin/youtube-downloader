@@ -5,8 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { App } from '../src/lib/engine/app';
 import { setBackend } from '../src/lib/engine/backend';
 import { nodeBackend } from './nodeBackend';
+import { testDir } from './tmp';
 
-const dir = 'D:/ClaudeTemp/youtube-downloader/queue';
+const dir = testDir('queue');
 const BYTES = Buffer.alloc(300_000, 7);
 let server: Server, base = '';
 
