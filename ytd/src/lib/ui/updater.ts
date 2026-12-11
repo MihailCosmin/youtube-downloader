@@ -3,6 +3,7 @@ import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { backend } from '../engine/backend';
+import { t } from '../i18n';
 import { app, ui } from './store.svelte';
 
 /** State file that tells the next start it follows an update. */
@@ -23,17 +24,17 @@ export async function installUpdate() {
   if (!found || ui.updating) return;
   let size = 0;
   let got = 0;
-  ui.updating = 'Downloading…';
+  ui.updating = t('update.downloading');
   try {
     // the download inherits the timeout of the check unless it gets its own
     await found.download(e => {
       if (e.event === 'Started') size = e.data.contentLength ?? 0;
       else if (e.event === 'Progress') {
         got += e.data.chunkLength;
-        if (size) ui.updating = `Downloading… ${Math.floor((got / size) * 100)}%`;
+        if (size) ui.updating = `${t('update.downloading')} ${Math.floor((got / size) * 100)}%`;
       }
     }, { timeout: 3600_000 });
-    ui.updating = 'Installing…';
+    ui.updating = t('update.installing');
     await app.queue.shutdown();
     await app.flush();
     await backend().writeState(MARK, JSON.stringify({ at: Date.now() }));

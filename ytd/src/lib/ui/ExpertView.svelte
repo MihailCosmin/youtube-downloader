@@ -5,7 +5,8 @@
   import { exportConfig, importConfig } from '../engine/config';
   import { joinCommand } from '../engine/shell';
   import type { ExpertOpts } from '../engine/types';
-  import { app, copy, guard, toast, ui } from './store.svelte';
+  import { presetLabel, t } from '../i18n';
+  import { app, copy, guard, toast, tr, ui } from './store.svelte';
   import ExpertForm from './ExpertForm.svelte';
 
   let scope = $state('');   // '' = every download, else a preset id
@@ -25,10 +26,10 @@
     const path = await backend().pickFile();
     if (!path) return;
     const content = await backend().readText(path);
-    if (content === null) throw new Error(`Cannot read ${path}`);
+    if (content === null) throw new Error(t('err.cannotRead', { path }));
     const r = importConfig(content, await app.schema());
     save({ ...value, ...r.expert }, [extra, r.extra].filter(Boolean).join(' '));
-    toast(`Imported ${Object.keys(r.expert).length} option(s)${r.extra ? '; the rest went to the extra arguments' : ''}`);
+    toast(tr(r.extra ? 'x.importedExtra' : 'x.imported', { n: Object.keys(r.expert).length }));
   }
 
   async function exportFile() {
@@ -38,26 +39,26 @@
 
   async function copyCommand() {
     await navigator.clipboard.writeText(command);
-    toast('Command copied');
+    toast(tr('x.copied'));
   }
 </script>
 
 <div class="view">
   <div class="row">
-    <span class="dim">Applies to</span>
+    <span class="dim">{tr('x.appliesTo')}</span>
     <select bind:value={scope}>
-      <option value="">every download</option>
-      {#each own as p (p.id)}<option value={p.id}>preset: {p.name}</option>{/each}
+      <option value="">{tr('x.every')}</option>
+      {#each own as p (p.id)}<option value={p.id}>{tr('x.presetScope', { name: presetLabel(p.name) })}</option>{/each}
     </select>
-    <span class="grow dim">One download only: "All yt-dlp options" on the Download screen.</span>
-    <button onclick={() => guard(importFile)}>Import config…</button>
-    <button onclick={() => guard(exportFile)}>Export config…</button>
+    <span class="grow dim">{tr('x.oneOnly')}</span>
+    <button onclick={() => guard(importFile)}>{tr('x.import')}</button>
+    <button onclick={() => guard(exportFile)}>{tr('x.export')}</button>
   </div>
   <ExpertForm {value} onchange={v => save(v)} />
-  <input type="text" placeholder="extra arguments (anything yt-dlp accepts)" value={extra}
+  <input type="text" placeholder={tr('x.extra')} value={extra}
     onchange={e => save(value, e.currentTarget.value)} />
   <div class="row">
     <pre class="cmd grow">{command}</pre>
-    <button onclick={() => guard(copyCommand)}>Copy</button>
+    <button onclick={() => guard(copyCommand)}>{tr('x.copy')}</button>
   </div>
 </div>

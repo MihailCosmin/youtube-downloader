@@ -213,13 +213,13 @@
     {
       "id": "youtube-downloader-N6",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "sonnet",
       "effort": "medium",
       "short": "ytd: interface language setting (English only today)",
-      "details": "Continues N3. The proposal listed a language option; which languages is the user's choice. Move the UI strings to a table and add the setting.",
-      "done": null
+      "details": "Continues N3. The proposal listed a language option; which languages is the user's choice. Move the UI strings to a table and add the setting. Done 11.12.2026: the user chose RO, DE, FR, ES, IT besides English. All UI strings and the tray menu are in ytd/src/lib/i18n/strings.ts; Settings has a Language choice (System by default). yt-dlp's own texts and the browser extension menu stay English. Verified: svelte-check clean, 12/12 tests, a release build on Windows switched through the six languages and started again in the saved one. Translations not checked by native speakers; tray menu labels not checked on screen.",
+      "done": "2026-12-11T11:06:59"
     },
     {
       "id": "youtube-downloader-N7",

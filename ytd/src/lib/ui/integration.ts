@@ -6,6 +6,7 @@ import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut';
 import { backend, setBackend } from '../engine/backend';
 import { parseLaunchArgs } from '../engine/launch';
 import { extractUrls } from '../engine/probe';
+import { presetLabel, setLanguage, t } from '../i18n';
 import { tauriBackend } from '../tauri';
 import { app, guard, toast, ui } from './store.svelte';
 import { checkForUpdate, restartedByUpdate } from './updater';
@@ -14,13 +15,13 @@ export function downloadUrls(urls: string[], presetId = '') {
   if (!urls.length) return;
   const preset = app.presets.find(p => p.id === presetId || p.name === presetId) ?? app.preset(app.settings.defaultPreset);
   const n = app.addUrls(urls, preset).length;
-  toast(n ? `Added ${n} to the queue (${preset.name})` : 'Already in the queue');
+  toast(n ? t('toast.addedPreset', { n, preset: presetLabel(preset.name) }) : t('toast.alreadyQueued'));
 }
 
 async function downloadClipboard() {
   const urls = extractUrls(await backend().readClipboard());
   if (urls.length) downloadUrls(urls);
-  else toast('No link in the clipboard');
+  else toast(t('toast.noLink'));
 }
 
 function handleArgs(argv: string[]) {
@@ -36,7 +37,7 @@ async function applyHotkey() {
   await unregisterAll();
   if (wanted) {
     await register(wanted, e => { if (e.state === 'Pressed') void guard(downloadClipboard); })
-      .catch(err => toast(`Hotkey ${wanted}: ${err}`));
+      .catch(error => toast(t('toast.hotkey', { key: wanted, error: String(error) })));
   }
 }
 
@@ -46,8 +47,18 @@ export function applyTheme() {
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
 }
 
+let trayLang = '';
+function applyLanguage() {
+  ui.lang = setLanguage(app.settings.language);
+  document.documentElement.lang = ui.lang;
+  if (ui.lang === trayLang) return;
+  trayLang = ui.lang;
+  void guard(() => invoke('tray_labels', { show: t('tray.show'), paste: t('tray.paste'), quit: t('tray.quit') }));
+}
+
 /** Called after a settings change. */
 export function applySettings() {
+  applyLanguage();
   applyTheme();
   void guard(applyHotkey);
 }

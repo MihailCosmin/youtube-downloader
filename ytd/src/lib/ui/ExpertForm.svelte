@@ -4,7 +4,7 @@
   import { backend } from '../engine/backend';
   import type { OptionDef, OptionSchema } from '../engine/helpParser';
   import type { ExpertOpts, OptVal } from '../engine/types';
-  import { app } from './store.svelte';
+  import { app, tr } from './store.svelte';
 
   let { value, onchange }: { value: ExpertOpts; onchange: (v: ExpertOpts) => void } = $props();
 
@@ -45,14 +45,14 @@
 </script>
 
 {#if error}
-  <p class="bad">Could not read the yt-dlp options: {error}</p>
+  <p class="bad">{tr('x.readError', { error })}</p>
 {:else if !schema}
-  <p class="dim">Reading the options of yt-dlp…</p>
+  <p class="dim">{tr('x.reading')}</p>
 {:else}
   <div class="row">
-    <input class="grow" type="search" placeholder="Search all options" bind:value={search} />
-    <label><input type="checkbox" bind:checked={onlySet} /> only set ({Object.keys(value).length})</label>
-    <button disabled={!Object.keys(value).length} onclick={() => onchange({})}>Reset</button>
+    <input class="grow" type="search" placeholder={tr('x.search')} bind:value={search} />
+    <label><input type="checkbox" bind:checked={onlySet} /> {tr('x.onlySet', { n: Object.keys(value).length })}</label>
+    <button disabled={!Object.keys(value).length} onclick={() => onchange({})}>{tr('reset')}</button>
     <span class="dim">yt-dlp {schema.version}</span>
   </div>
   <div class="body">
@@ -78,11 +78,11 @@
               <input type="checkbox" aria-label={o.flag} checked={value[o.flag] === true} onchange={e => set(o, e.currentTarget.checked)} />
             {:else if o.type === 'choice' && !o.repeatable}
               <select aria-label={o.flag} value={text(o)} onchange={e => set(o, e.currentTarget.value)}>
-                <option value="">default</option>
+                <option value="">{tr('default')}</option>
                 {#each o.choices ?? [] as c}<option value={c}>{c}</option>{/each}
               </select>
             {:else if o.repeatable}
-              <textarea aria-label={o.flag} rows="2" placeholder="one per line" value={text(o)}
+              <textarea aria-label={o.flag} rows="2" placeholder={tr('x.onePerLine')} value={text(o)}
                 onchange={e => set(o, e.currentTarget.value.split('\n').filter(l => l.trim()))}></textarea>
             {:else}
               <input aria-label={o.flag} type="text" inputmode={o.type === 'number' ? 'numeric' : 'text'} value={text(o)}
@@ -92,7 +92,7 @@
           </div>
         </div>
       {:else}
-        <p class="dim">Nothing matches.</p>
+        <p class="dim">{tr('x.nothing')}</p>
       {/each}
     </div>
   </div>

@@ -1,4 +1,5 @@
 // The application core: settings, presets, queue, history and subscriptions, with persistence.
+import { t } from '../i18n';
 import { backend } from './backend';
 import { parseHelp, type OptionSchema } from './helpParser';
 import { BUILTIN_PRESETS, defaultSettings, newPreset } from './presets';
@@ -209,7 +210,7 @@ export class App {
         backend().run('yt-dlp', ['--ignore-config', '--help']),
         backend().run('yt-dlp', ['--version'])
       ]);
-      if (help.code !== 0) throw new Error(help.stderr || 'yt-dlp --help failed');
+      if (help.code !== 0) throw new Error(help.stderr || t('err.help'));
       return parseHelp(help.stdout, version.stdout.trim());
     })();
     this.schemaPromise.catch(() => { this.schemaPromise = null; });

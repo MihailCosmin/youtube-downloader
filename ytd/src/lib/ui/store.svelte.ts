@@ -1,6 +1,7 @@
 // One App instance for the whole UI. The engine mutates plain objects; `ui.rev` tells
 // the components to read them again (at most ~7 times a second).
 import { App } from '../engine/app';
+import { errorText, setLanguage, t, type Key, type Params } from '../i18n';
 
 export type View = 'download' | 'queue' | 'history' | 'subs' | 'presets' | 'expert' | 'settings';
 
@@ -9,6 +10,8 @@ export const ui = $state({
   rev: 0,
   ready: false,
   view: 'download' as View,
+  /** the language on screen */
+  lang: setLanguage('system'),
   /** text in the big URL box (kept while switching views) */
   input: '',
   toast: '',
@@ -21,6 +24,12 @@ export const ui = $state({
   /** the banner was closed */
   updateLater: false
 });
+
+/** `t` for components: they render again when the language changes. */
+export function tr(key: Key, params?: Params): string {
+  void ui.lang;
+  return t(key, params);
+}
 
 let pending = false;
 app.onChange = () => {
@@ -38,7 +47,7 @@ export function toast(text: string) {
 
 /** Run an action and show its error instead of losing it. */
 export async function guard<T>(f: () => Promise<T> | T): Promise<T | undefined> {
-  try { return await f(); } catch (e) { toast(e instanceof Error ? e.message : String(e)); return undefined; }
+  try { return await f(); } catch (e) { toast(errorText(e instanceof Error ? e.message : String(e))); return undefined; }
 }
 
 export const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));

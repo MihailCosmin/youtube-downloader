@@ -3,6 +3,7 @@
   import { AUDIO_FORMATS, AUDIO_QUALITIES, HEIGHTS, SPONSORBLOCK } from '../engine/presets';
   import type { Preset } from '../engine/types';
   import ExpertForm from './ExpertForm.svelte';
+  import { tr } from './store.svelte';
 
   let { preset }: { preset: Preset } = $props();
   let expert = $state(false);
@@ -16,67 +17,67 @@
 
 <div class="options">
   <div class="row">
-    {#each [['video', 'Video'], ['audio', 'Audio'], ['custom', 'Custom']] as const as [kind, label]}
-      <button class:on={preset.kind === kind} onclick={() => (preset.kind = kind)}>{label}</button>
+    {#each ['video', 'audio', 'custom'] as const as kind}
+      <button class:on={preset.kind === kind} onclick={() => (preset.kind = kind)}>{tr(`kind.${kind}`)}</button>
     {/each}
   </div>
 
   <div class="fields">
     {#if preset.kind === 'video'}
-      <label>Quality
+      <label>{tr('quality')}
         <select bind:value={preset.video.maxHeight}>
-          <option value={null}>Best available</option>
-          {#each HEIGHTS as h}<option value={h}>up to {h}p</option>{/each}
+          <option value={null}>{tr('opt.best')}</option>
+          {#each HEIGHTS as h}<option value={h}>{tr('opt.upTo', { h })}</option>{/each}
         </select>
       </label>
-      <label>Container
+      <label>{tr('opt.container')}
         <select bind:value={preset.video.container}>
-          <option value="auto">Automatic</option>
+          <option value="auto">{tr('automatic')}</option>
           {#each ['mp4', 'mkv', 'webm', 'mov'] as c}<option value={c}>{c}</option>{/each}
         </select>
       </label>
-      <label>Preferred codec
+      <label>{tr('opt.codec')}
         <select bind:value={preset.video.codec}>
-          <option value="any">Any</option><option value="h264">H.264</option><option value="h265">H.265</option>
+          <option value="any">{tr('opt.any')}</option><option value="h264">H.264</option><option value="h265">H.265</option>
           <option value="av1">AV1</option><option value="vp9">VP9</option>
         </select>
       </label>
-      <label>Preferred FPS
+      <label>{tr('opt.fps')}
         <select bind:value={preset.video.fps}>
-          <option value={null}>Any</option><option value={60}>60</option><option value={30}>30</option>
+          <option value={null}>{tr('opt.any')}</option><option value={60}>60</option><option value={30}>30</option>
         </select>
       </label>
       <label>HDR
         <select bind:value={preset.video.hdr}>
-          <option value={false}>No preference</option><option value={true}>Prefer HDR</option>
+          <option value={false}>{tr('opt.noPreference')}</option><option value={true}>{tr('opt.preferHdr')}</option>
         </select>
       </label>
-      <label>Re-encode (slow)
+      <label>{tr('opt.recode')}
         <select bind:value={preset.video.recode}>
-          <option value="none">No</option><option value="h264">H.264</option>
+          <option value="none">{tr('opt.no')}</option><option value="h264">H.264</option>
           <option value="h265">H.265</option><option value="av1">AV1</option>
         </select>
       </label>
     {:else if preset.kind === 'audio'}
-      <label>Audio format
+      <label>{tr('opt.audioFormat')}
         <select bind:value={preset.audio.format}>
-          {#each AUDIO_FORMATS as f}<option value={f}>{f === 'best' ? 'keep original' : f}</option>{/each}
+          {#each AUDIO_FORMATS as f}<option value={f}>{f === 'best' ? tr('opt.keepOriginal') : f}</option>{/each}
         </select>
       </label>
-      <label>Quality
+      <label>{tr('quality')}
         <select bind:value={preset.audio.quality}>
           {#each AUDIO_QUALITIES as q}
-            <option value={q}>{q === '' ? 'default' : /K$/.test(q) ? `${q.slice(0, -1)} kbit/s` : `VBR ${q} (0 = best)`}</option>
+            <option value={q}>{q === '' ? tr('default') : /K$/.test(q) ? `${q.slice(0, -1)} kbit/s` : tr('opt.vbr', { q })}</option>
           {/each}
         </select>
       </label>
     {:else}
-      <label class="wide">Format selector or IDs (e.g. 137+140)
+      <label class="wide">{tr('opt.formatSelector')}
         <input type="text" bind:value={preset.custom.format} />
       </label>
-      <label>Merge into
+      <label>{tr('opt.mergeInto')}
         <select bind:value={preset.custom.container}>
-          <option value="auto">Automatic</option>
+          <option value="auto">{tr('automatic')}</option>
           {#each ['mp4', 'mkv', 'webm', 'mov'] as c}<option value={c}>{c}</option>{/each}
         </select>
       </label>
@@ -84,20 +85,20 @@
   </div>
 
   <div class="checks">
-    <label><input type="checkbox" bind:checked={preset.embed.thumbnail} />Cover / thumbnail</label>
-    <label><input type="checkbox" bind:checked={preset.embed.metadata} />Tags / metadata</label>
-    <label><input type="checkbox" bind:checked={preset.embed.chapters} />Chapters</label>
-    <label><input type="checkbox" bind:checked={preset.embed.subs} />Subtitles</label>
-    <label><input type="checkbox" bind:checked={preset.embed.autoSubs} />Auto subtitles</label>
+    <label><input type="checkbox" bind:checked={preset.embed.thumbnail} />{tr('opt.thumbnail')}</label>
+    <label><input type="checkbox" bind:checked={preset.embed.metadata} />{tr('opt.metadata')}</label>
+    <label><input type="checkbox" bind:checked={preset.embed.chapters} />{tr('opt.chapters')}</label>
+    <label><input type="checkbox" bind:checked={preset.embed.subs} />{tr('opt.subs')}</label>
+    <label><input type="checkbox" bind:checked={preset.embed.autoSubs} />{tr('opt.autoSubs')}</label>
     {#if preset.embed.subs || preset.embed.autoSubs}
-      <label>Languages <input type="text" size="12" bind:value={preset.embed.subLangs} /></label>
+      <label>{tr('opt.languages')} <input type="text" size="12" bind:value={preset.embed.subLangs} /></label>
     {/if}
-    <label><input type="checkbox" bind:checked={preset.embed.splitChapters} />Split by chapters</label>
-    <label><input type="checkbox" bind:checked={preset.embed.infoJson} />Info JSON</label>
+    <label><input type="checkbox" bind:checked={preset.embed.splitChapters} />{tr('opt.splitChapters')}</label>
+    <label><input type="checkbox" bind:checked={preset.embed.infoJson} />{tr('opt.infoJson')}</label>
   </div>
 
   <details>
-    <summary>SponsorBlock: cut segments {preset.embed.sponsorblockRemove.length ? `(${preset.embed.sponsorblockRemove.length})` : ''}</summary>
+    <summary>{tr('opt.sponsorblock')} {preset.embed.sponsorblockRemove.length ? `(${preset.embed.sponsorblockRemove.length})` : ''}</summary>
     <div class="checks">
       {#each SPONSORBLOCK as cat}
         <label><input type="checkbox" checked={preset.embed.sponsorblockRemove.includes(cat)}
@@ -107,15 +108,15 @@
   </details>
 
   <div class="row">
-    <button onclick={() => (expert = true)}>All yt-dlp options{count ? ` (${count} set)` : ''}…</button>
-    <input class="grow" type="text" placeholder="extra arguments, e.g. --retries 20 --no-mtime" bind:value={preset.extra} />
+    <button onclick={() => (expert = true)}>{count ? tr('opt.allSet', { n: count }) : tr('opt.all')}…</button>
+    <input class="grow" type="text" placeholder={tr('opt.extra')} bind:value={preset.extra} />
   </div>
 </div>
 
 {#if expert}
   <div class="modal">
     <div class="panel view">
-      <div class="row"><b class="grow">Options of this download / preset</b><button class="primary" onclick={() => (expert = false)}>Done</button></div>
+      <div class="row"><b class="grow">{tr('opt.title')}</b><button class="primary" onclick={() => (expert = false)}>{tr('opt.done')}</button></div>
       <ExpertForm value={preset.expert} onchange={v => (preset.expert = v)} />
     </div>
   </div>

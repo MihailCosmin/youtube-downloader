@@ -4,8 +4,9 @@
   import { extractUrls } from '../engine/probe';
   import { formatBytes, formatDuration } from '../engine/progress';
   import { joinCommand } from '../engine/shell';
+  import { presetLabel } from '../i18n';
   import type { Preset, ProbeResult } from '../engine/types';
-  import { app, copy, guard, toast, ui } from './store.svelte';
+  import { app, copy, guard, toast, tr, ui } from './store.svelte';
   import { downloadUrls } from './integration';
   import OptionsPanel from './OptionsPanel.svelte';
   import PlaylistTable from './PlaylistTable.svelte';
@@ -63,13 +64,13 @@
     const chosen = copy(preset);
     if (result?.kind === 'playlist') {
       const n = app.addPlaylist(result, selected, chosen).length;
-      toast(`Added ${n} of ${selected.size} to the queue`);
+      toast(tr('toast.addedOf', { n, total: selected.size }));
     } else if (result) {
       const n = app.addVideo(result, chosen).length;
-      toast(n ? 'Added to the queue' : 'Already in the queue');
+      toast(tr(n ? 'toast.added' : 'toast.alreadyQueued'));
     } else {
       const n = app.addUrls(urls, chosen).length;
-      toast(`Added ${n} to the queue`);
+      toast(tr('toast.addedCount', { n }));
     }
     clear();
     ui.view = 'queue';
@@ -83,9 +84,9 @@
     if (!result) return;
     // the options on screen may differ from the saved preset: keep them
     const unchanged = app.presets.some(p => p.id === preset.id && JSON.stringify(p) === JSON.stringify(preset));
-    const saved = unchanged ? preset : app.savePreset(copy(preset), `Subscription: ${result.title}`.slice(0, 60));
+    const saved = unchanged ? preset : app.savePreset(copy(preset), tr('subscriptionPreset', { title: result.title }).slice(0, 60));
     app.subscribe(result, saved.id);
-    toast(`Subscribed to "${result.title}": videos added from now on are downloaded automatically`);
+    toast(tr('toast.subscribed', { title: result.title }));
   }
 
   let saveName = $state<string | null>(null);
@@ -101,12 +102,12 @@
 <div class="view scroll">
   <div class="row">
     <textarea class="grow" rows={Math.min(5, Math.max(1, ui.input.split('\n').length))}
-      placeholder="Paste or drop a video, playlist or channel link (several: one per line)" bind:value={ui.input}></textarea>
-    <button onclick={() => guard(paste)}>Paste</button>
-    <button disabled={idle} onclick={clear}>Clear</button>
+      placeholder={tr('dl.placeholder')} bind:value={ui.input}></textarea>
+    <button onclick={() => guard(paste)}>{tr('dl.paste')}</button>
+    <button disabled={idle} onclick={clear}>{tr('clear')}</button>
   </div>
 
-  {#if busy}<p class="dim">Looking up the link…</p>{/if}
+  {#if busy}<p class="dim">{tr('dl.lookingUp')}</p>{/if}
   {#if error}<p class="bad">{error}</p>{/if}
 
   {#if result}
@@ -116,14 +117,14 @@
         <div class="ellipsis"><b>{result.title}</b></div>
         <div class="dim">
           {result.uploader}
-          {#if result.kind === 'video'} · {formatDuration(result.duration)} · {result.formats.length} formats
-          {:else} · playlist, {result.entries.length} videos{/if}
+          {#if result.kind === 'video'} · {formatDuration(result.duration)} · {tr('dl.formatsCount', { n: result.formats.length })}
+          {:else} · {tr('dl.playlistCount', { n: result.entries.length })}{/if}
         </div>
       </div>
       {#if result.kind === 'video'}
-        <button class:on={showFormats} onclick={() => (showFormats = !showFormats)}>Format table</button>
+        <button class:on={showFormats} onclick={() => (showFormats = !showFormats)}>{tr('dl.formatTable')}</button>
       {:else}
-        <button onclick={() => guard(subscribe)}>Subscribe</button>
+        <button onclick={() => guard(subscribe)}>{tr('dl.subscribe')}</button>
       {/if}
     </div>
   {/if}
@@ -131,7 +132,7 @@
   {#if result?.kind === 'video' && showFormats}
     <div class="panel formats scroll">
       <table>
-        <thead><tr><th></th><th>ID</th><th>Ext</th><th>Resolution</th><th>FPS</th><th>Video</th><th>Audio</th><th>kbit/s</th><th>Size</th><th>Note</th></tr></thead>
+        <thead><tr><th></th><th>ID</th><th>{tr('col.ext')}</th><th>{tr('col.resolution')}</th><th>FPS</th><th>{tr('col.video')}</th><th>{tr('col.audio')}</th><th>kbit/s</th><th>{tr('col.size')}</th><th>{tr('col.note')}</th></tr></thead>
         <tbody>
           {#each result.formats as f (f.format_id)}
             <tr>
@@ -153,29 +154,29 @@
 
   <div class="panel">
     <div class="row presetrow">
-      <span class="dim">Preset</span>
+      <span class="dim">{tr('preset')}</span>
       <select class="grow" value={preset.id} onchange={e => usePreset(e.currentTarget.value)}>
-        {#each presets as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+        {#each presets as p (p.id)}<option value={p.id}>{(void ui.lang, presetLabel(p.name))}</option>{/each}
       </select>
       {#if saveName === null}
-        <button onclick={() => (saveName = preset.builtin ? `${preset.name} (mine)` : preset.name)}>Save as…</button>
+        <button onclick={() => (saveName = preset.builtin ? tr('dl.mine', { name: presetLabel(preset.name) }) : preset.name)}>{tr('dl.saveAs')}</button>
       {:else}
-        <input type="text" aria-label="Preset name" bind:value={saveName} onkeydown={e => e.key === 'Enter' && saveAs()} />
-        <button onclick={saveAs}>Save</button>
-        <button onclick={() => (saveName = null)}>Cancel</button>
+        <input type="text" aria-label={tr('presetName')} bind:value={saveName} onkeydown={e => e.key === 'Enter' && saveAs()} />
+        <button onclick={saveAs}>{tr('save')}</button>
+        <button onclick={() => (saveName = null)}>{tr('cancel')}</button>
       {/if}
     </div>
     <OptionsPanel {preset} />
-    <details><summary class="dim">Command line</summary><pre class="cmd">{command}</pre></details>
+    <details><summary class="dim">{tr('dl.commandLine')}</summary><pre class="cmd">{command}</pre></details>
   </div>
 
   <div class="row">
     <button class="primary" onclick={() => guard(download)}
       disabled={busy || !urls.length || (result?.kind === 'playlist' && !selected.size)}>
-      {result?.kind === 'playlist' ? `Download ${selected.size} selected` : urls.length > 1 ? `Download ${urls.length} links` : 'Download'}
+      {result?.kind === 'playlist' ? tr('dl.downloadSelected', { n: selected.size }) : urls.length > 1 ? tr('dl.downloadLinks', { n: urls.length }) : tr('download')}
     </button>
-    <button onclick={() => downloadUrls(urls)} disabled={!urls.length || !!result}>Quick: default preset</button>
-    {#if urls.length > 1}<span class="dim">A playlist link in a list of several downloads only its first video; paste it alone to choose.</span>{/if}
+    <button onclick={() => downloadUrls(urls)} disabled={!urls.length || !!result}>{tr('dl.quick')}</button>
+    {#if urls.length > 1}<span class="dim">{tr('dl.severalNote')}</span>{/if}
   </div>
 </div>
 

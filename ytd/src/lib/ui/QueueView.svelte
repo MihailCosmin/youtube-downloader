@@ -1,7 +1,8 @@
 <script lang="ts">
   import { backend } from '../engine/backend';
   import { formatBytes, formatEta, formatSpeed } from '../engine/progress';
-  import { app, guard, ui } from './store.svelte';
+  import { presetLabel, stageText } from '../i18n';
+  import { app, guard, tr, ui } from './store.svelte';
 
   const jobs = $derived((ui.rev, app.queue.jobs.map(j => ({ ...j }))));
   const paused = $derived((ui.rev, app.queue.paused));
@@ -13,14 +14,14 @@
 <div class="view">
   <div class="row">
     {#if paused}
-      <button class="primary" onclick={() => app.queue.startAll()}>Start queue</button>
+      <button class="primary" onclick={() => app.queue.startAll()}>{tr('q.start')}</button>
     {:else}
-      <button onclick={() => guard(() => app.queue.pauseAll())}>Pause queue</button>
+      <button onclick={() => guard(() => app.queue.pauseAll())}>{tr('q.pauseQueue')}</button>
     {/if}
-    <button disabled={!jobs.some(j => j.status === 'failed')} onclick={() => app.queue.retryFailed()}>Retry failed</button>
-    <button disabled={!jobs.some(j => j.status === 'done' || j.status === 'canceled')} onclick={() => app.queue.clearFinished()}>Clear finished</button>
+    <button disabled={!jobs.some(j => j.status === 'failed')} onclick={() => app.queue.retryFailed()}>{tr('q.retryFailed')}</button>
+    <button disabled={!jobs.some(j => j.status === 'done' || j.status === 'canceled')} onclick={() => app.queue.clearFinished()}>{tr('q.clearFinished')}</button>
     <span class="grow"></span>
-    <span class="dim">{running.length} running · {jobs.filter(j => j.status === 'queued').length} waiting · {formatSpeed(running.reduce((n, j) => n + (j.speed ?? 0), 0) || null)}</span>
+    <span class="dim">{tr('q.summary', { running: running.length, waiting: jobs.filter(j => j.status === 'queued').length })} · {formatSpeed(running.reduce((n, j) => n + (j.speed ?? 0), 0) || null)}</span>
   </div>
 
   <div class="grow scroll">
@@ -32,33 +33,33 @@
           <progress max="100" value={j.percent} class:done={j.status === 'done'}></progress>
           <div class="dim line ellipsis" title={j.error}>
             <span class:bad={j.status === 'failed'} class:ok={j.status === 'done'}>
-              {j.status === 'downloading' || j.status === 'processing' ? j.stage : j.status}
+              {j.status === 'downloading' || j.status === 'processing' ? (void ui.lang, stageText(j.stage)) : tr(`status.${j.status}`)}
             </span>
-            {#if j.status === 'downloading'}· {j.percent.toFixed(1)} % · {formatBytes(j.downloaded)}{j.total ? ` of ${formatBytes(j.total)}` : ''} · {formatSpeed(j.speed)}{j.eta != null ? ` · ${formatEta(j.eta)} left` : ''}{/if}
-            {#if j.status === 'done' && j.stage}· {j.stage}{/if}
+            {#if j.status === 'downloading'}· {j.percent.toFixed(1)} % · {formatBytes(j.downloaded)}{j.total ? ` ${tr('q.of', { total: formatBytes(j.total) })}` : ''} · {formatSpeed(j.speed)}{j.eta != null ? ` · ${tr('q.left', { time: formatEta(j.eta) })}` : ''}{/if}
+            {#if j.status === 'done' && j.stage}· {(void ui.lang, stageText(j.stage))}{/if}
             {#if j.error}· {j.error}{/if}
-            · {j.presetName}
+            · {(void ui.lang, presetLabel(j.presetName))}
           </div>
         </div>
         <div class="actions">
           {#if j.status === 'queued' || j.status === 'downloading' || j.status === 'processing'}
-            <button class="small" onclick={() => guard(() => app.queue.pauseJob(j.id))}>Pause</button>
-            <button class="small" onclick={() => guard(() => app.queue.cancelJob(j.id))}>Cancel</button>
+            <button class="small" onclick={() => guard(() => app.queue.pauseJob(j.id))}>{tr('q.pause')}</button>
+            <button class="small" onclick={() => guard(() => app.queue.cancelJob(j.id))}>{tr('cancel')}</button>
           {:else if j.status !== 'done'}
-            <button class="small" onclick={() => app.queue.resumeJob(j.id)}>{j.status === 'paused' ? 'Resume' : 'Retry'}</button>
+            <button class="small" onclick={() => app.queue.resumeJob(j.id)}>{tr(j.status === 'paused' ? 'q.resume' : 'q.retry')}</button>
           {:else if j.filepath}
-            <button class="small" onclick={() => guard(() => backend().showFile(j.filepath))}>Show file</button>
+            <button class="small" onclick={() => guard(() => backend().showFile(j.filepath))}>{tr('showFile')}</button>
           {/if}
-          <button class="small" title="Move to top" onclick={() => app.queue.move(j.id, -Infinity)}>⤒</button>
-          <button class="small" title="Move up" onclick={() => app.queue.move(j.id, -1)}>↑</button>
-          <button class="small" title="Move down" onclick={() => app.queue.move(j.id, 1)}>↓</button>
-          <button class="small" onclick={() => (logOf = logOf === j.id ? '' : j.id)}>Log</button>
-          <button class="small" title="Remove from the list" onclick={() => guard(() => app.queue.remove(j.id))}>✕</button>
+          <button class="small" title={tr('q.top')} onclick={() => app.queue.move(j.id, -Infinity)}>⤒</button>
+          <button class="small" title={tr('q.up')} onclick={() => app.queue.move(j.id, -1)}>↑</button>
+          <button class="small" title={tr('q.down')} onclick={() => app.queue.move(j.id, 1)}>↓</button>
+          <button class="small" onclick={() => (logOf = logOf === j.id ? '' : j.id)}>{tr('q.log')}</button>
+          <button class="small" title={tr('q.removeTip')} onclick={() => guard(() => app.queue.remove(j.id))}>✕</button>
         </div>
       </div>
-      {#if logOf === j.id}<pre class="cmd log">{log || 'No log: this job has not run since the app started.'}</pre>{/if}
+      {#if logOf === j.id}<pre class="cmd log">{log || tr('q.noLog')}</pre>{/if}
     {:else}
-      <p class="dim">The queue is empty.</p>
+      <p class="dim">{tr('q.empty')}</p>
     {/each}
   </div>
 </div>

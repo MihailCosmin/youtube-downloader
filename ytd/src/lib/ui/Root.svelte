@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { app, guard, ui, type View } from './store.svelte';
+  import { app, guard, tr, ui, type View } from './store.svelte';
   import { downloadUrls, start } from './integration';
   import { installUpdate } from './updater';
   import DownloadView from './DownloadView.svelte';
@@ -11,10 +11,7 @@
   import ExpertView from './ExpertView.svelte';
   import SettingsView from './SettingsView.svelte';
 
-  const NAV: [View, string][] = [
-    ['download', 'Download'], ['queue', 'Queue'], ['history', 'History'], ['subs', 'Subscriptions'],
-    ['presets', 'Presets'], ['expert', 'Expert'], ['settings', 'Settings']
-  ];
+  const NAV: View[] = ['download', 'queue', 'history', 'subs', 'presets', 'expert', 'settings'];
   const open = $derived((ui.rev, app.queue.jobs.filter(j => j.status !== 'done' && j.status !== 'canceled').length));
 
   onMount(() => void guard(start));
@@ -22,9 +19,9 @@
 
 <div class="shell">
   <nav>
-    {#each NAV as [id, label]}
+    {#each NAV as id}
       <button class:active={ui.view === id} onclick={() => (ui.view = id)}>
-        {label}
+        {tr(`nav.${id}`)}
         {#if id === 'queue' && open}<span class="badge">{open}</span>{/if}
       </button>
     {/each}
@@ -32,21 +29,21 @@
   <main>
     {#if ui.update && !ui.updateLater}
       <div class="panel row banner">
-        <span class="grow ellipsis">{ui.updating || `Version ${ui.update} of YT Downloader is available`}</span>
-        <button class="primary" disabled={!!ui.updating} onclick={() => guard(installUpdate)}>Install and restart</button>
-        <button disabled={!!ui.updating} onclick={() => (ui.updateLater = true)}>Later</button>
+        <span class="grow ellipsis">{ui.updating || tr('update.available', { version: ui.update })}</span>
+        <button class="primary" disabled={!!ui.updating} onclick={() => guard(installUpdate)}>{tr('update.install')}</button>
+        <button disabled={!!ui.updating} onclick={() => (ui.updateLater = true)}>{tr('update.later')}</button>
       </div>
     {/if}
     {#if ui.clip}
       <div class="panel row banner">
-        <span class="grow ellipsis">Copied: {ui.clip}</span>
-        <button class="primary" onclick={() => { downloadUrls(ui.clip.split('\n')); ui.clip = ''; }}>Download</button>
-        <button onclick={() => { ui.input = ui.clip; ui.clip = ''; ui.view = 'download'; }}>Options…</button>
-        <button onclick={() => (ui.clip = '')}>Dismiss</button>
+        <span class="grow ellipsis">{tr('clip.copied', { url: ui.clip })}</span>
+        <button class="primary" onclick={() => { downloadUrls(ui.clip.split('\n')); ui.clip = ''; }}>{tr('download')}</button>
+        <button onclick={() => { ui.input = ui.clip; ui.clip = ''; ui.view = 'download'; }}>{tr('clip.options')}</button>
+        <button onclick={() => (ui.clip = '')}>{tr('clip.dismiss')}</button>
       </div>
     {/if}
     {#if !ui.ready}
-      <p class="dim">Starting…</p>
+      <p class="dim">{tr('starting')}</p>
     {:else}
       <!-- the download view keeps its probe result while another view is shown -->
       <div class="page" hidden={ui.view !== 'download'}><DownloadView /></div>

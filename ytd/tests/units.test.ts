@@ -9,6 +9,8 @@ import { parseProbe } from '../src/lib/engine/probe';
 import { ProgressParser } from '../src/lib/engine/progress';
 import { selectByQuery } from '../src/lib/engine/ranges';
 import { shellSplit } from '../src/lib/engine/shell';
+import { errorText, presetLabel, resolveLanguage, setLanguage, stageText, t } from '../src/lib/i18n';
+import { STRINGS } from '../src/lib/i18n/strings';
 import { nodeBackend } from './nodeBackend';
 import { testDir } from './tmp';
 
@@ -33,6 +35,33 @@ describe('arguments', () => {
     expect(parseLaunchArgs(['-p', 'audio-m4a', 'https://a.example/1'])).toEqual({ urls: ['https://a.example/1'], preset: 'audio-m4a' });
     expect(parseLaunchArgs(['ytdl://download?url=https%3A%2F%2Fa.example%2Fv%3Fx%3D1&preset=archive']))
       .toEqual({ urls: ['https://a.example/v?x=1'], preset: 'archive' });
+  });
+});
+
+describe('languages', () => {
+  it('follows the system and falls back to English', () => {
+    expect(resolveLanguage('system', 'ro-RO')).toBe('ro');
+    expect(resolveLanguage('system', 'ja-JP')).toBe('en');
+    expect(resolveLanguage('de', 'ro-RO')).toBe('de');
+  });
+  it('keeps the same placeholders in every translation', () => {
+    const names = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
+    for (const [key, row] of Object.entries(STRINGS)) {
+      for (const text of row) expect(names(text), key).toEqual(names(row[0]));
+    }
+  });
+  it('translates stored stages, built-in presets, engine errors and selection words', () => {
+    setLanguage('ro');
+    try {
+      expect(t('dl.formatsCount', { n: 3 })).toBe('formate: 3');
+      expect(stageText('Downloading 1/2')).toBe('Se descarcă 1/2');
+      expect(stageText('Merging')).toBe('Se combină');
+      expect(presetLabel('Audio: FLAC lossless')).toBe('Audio: FLAC fără pierderi');
+      expect(presetLabel('My own')).toBe('My own');
+      expect(errorText('not found: /a b')).toBe('negăsit: /a b');
+      const { entries } = parseProbe({ entries: [{ id: 'a' }, { id: 'b' }] }, 'u');
+      expect([...selectByQuery(entries, 'noi', new Set(['a']))]).toEqual([2]);
+    } finally { setLanguage('en'); }
   });
 });
 

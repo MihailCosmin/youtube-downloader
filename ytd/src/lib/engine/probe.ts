@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { backend } from './backend';
 import type { ProbeEntry, ProbeFormat, ProbeResult, Settings } from './types';
 
@@ -65,7 +66,7 @@ export function probeBaseArgs(s: Settings): string[] {
 export async function probe(url: string, s: Settings): Promise<ProbeResult> {
   const r = await backend().run('yt-dlp', [...probeBaseArgs(s), '-J', '--flat-playlist', '--', url]);
   if (r.code !== 0 || !r.stdout.trim()) {
-    const msg = r.stderr.split('\n').filter(l => /ERROR/.test(l)).pop() ?? r.stderr.trim().split('\n').pop() ?? 'unknown error';
+    const msg = r.stderr.split('\n').filter(l => /ERROR/.test(l)).pop() ?? r.stderr.trim().split('\n').pop() ?? t('err.unknown');
     throw new Error(msg.replace(/^ERROR:\s*/, ''));
   }
   return parseProbe(JSON.parse(r.stdout), url);

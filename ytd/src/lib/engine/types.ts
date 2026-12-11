@@ -1,4 +1,5 @@
 // Shared types of the engine (no UI, no Tauri imports: tested in node).
+import type { LangSetting } from '../i18n';
 
 export type Kind = 'video' | 'audio' | 'custom';
 export type OptVal = string | number | boolean | string[];
@@ -72,6 +73,7 @@ export interface Settings {
   jsSolver: boolean;
   channel: 'stable' | 'nightly' | 'master';
   theme: 'dark' | 'light' | 'system';
+  language: LangSetting;
   clipboardWatch: boolean;
   hotkey: string;
   closeToTray: boolean;

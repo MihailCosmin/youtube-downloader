@@ -22,6 +22,19 @@ fn restart(app: AppHandle) {
     app.request_restart();
 }
 
+/// The tray menu items, kept to rename them when the language changes.
+struct TrayItems([MenuItem<tauri::Wry>; 3]);
+
+#[tauri::command]
+fn tray_labels(app: AppHandle, show: String, paste: String, quit: String) -> Result<(), String> {
+    // no tray on this desktop: nothing to rename
+    let Some(items) = app.try_state::<TrayItems>() else { return Ok(()) };
+    for (item, text) in items.0.iter().zip([show, paste, quit]) {
+        item.set_text(text).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -59,6 +72,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
         builder = builder.icon(icon.clone());
     }
     builder.build(app)?;
+    app.manage(TrayItems([show, paste, quit]));
     Ok(())
 }
 
@@ -95,6 +109,7 @@ pub fn run() {
             launch_args,
             quit,
             restart,
+            tray_labels,
         ])
         .setup(|app| {
             // AppImage and portable builds have no installer that registers ytdl://

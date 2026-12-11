@@ -70,6 +70,7 @@ export const defaultSettings = (folder = ''): Settings => ({
   jsSolver: true,
   channel: 'stable',
   theme: 'dark',
+  language: 'system',
   clipboardWatch: true,
   hotkey: 'CommandOrControl+Shift+Y',
   closeToTray: false,

@@ -1,3 +1,4 @@
+import { errorText, t } from '../i18n';
 import { backend } from './backend';
 import { buildJobArgs } from './args';
 import { ProgressParser } from './progress';
@@ -132,7 +133,7 @@ export class QueueManager {
         } else {
           job.status = 'failed';
           job.stage = '';
-          job.error = parser.lastError || `yt-dlp ended with code ${code}`;
+          job.error = errorText(parser.lastError) || t('err.exitCode', { code: String(code) });
           job.finished = Date.now();
         }
       }

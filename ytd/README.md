@@ -6,6 +6,7 @@ The new desktop app (Windows and Linux). The old PySide6 app in `../src` stays u
 
     src/lib/engine/   yt-dlp arguments, progress, queue, presets, subscriptions, option schema (plain TypeScript)
     src/lib/ui/       Svelte screens and desktop integration
+    src/lib/i18n/     every text of the interface (strings.ts: one row per text, one column per language)
     src-tauri/        window, tray, process runner, state files
     extension/        browser extension: right click a link or page, "Download"
     tests/            vitest; uses the real yt-dlp from PATH and a local HTTP server
@@ -40,6 +41,8 @@ would hide `latest.json`; publish those with `--latest=false`.
 
 ## Use
 
+* Language: Settings, App: the system's (default), English, Română, Deutsch, Français, Español, Italiano.
+  yt-dlp's own texts (expert options, most errors) stay English.
 * Paste or drop a link: a video shows its formats, a playlist or channel shows a selectable list.
 * Command line, into the running app: `ytd <url>... [-p <preset id or name>]`
 * Links: `ytdl://download?url=<encoded url>&preset=<id>`

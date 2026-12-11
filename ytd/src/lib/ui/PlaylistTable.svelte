@@ -2,7 +2,7 @@
   import { formatDuration } from '../engine/progress';
   import { selectByQuery } from '../engine/ranges';
   import type { ProbeEntry } from '../engine/types';
-  import { app, ui } from './store.svelte';
+  import { app, tr, ui } from './store.svelte';
 
   let { entries, selected, onselect }: { entries: ProbeEntry[]; selected: Set<number>; onselect: (s: Set<number>) => void } = $props();
   let query = $state('');
@@ -20,11 +20,11 @@
 
 <div class="panel">
   <div class="row">
-    <input class="grow" type="search" placeholder="Select: 3-10, 15, new, or words from the title; then Enter"
+    <input class="grow" type="search" placeholder={tr('pl.query')}
       bind:value={query} onkeydown={e => e.key === 'Enter' && apply()} />
-    <button onclick={apply}>Select</button>
-    <button onclick={() => onselect(new Set(entries.map(e => e.index)))}>All</button>
-    <button onclick={() => onselect(new Set())}>None</button>
+    <button onclick={apply}>{tr('pl.select')}</button>
+    <button onclick={() => onselect(new Set(entries.map(e => e.index)))}>{tr('pl.all')}</button>
+    <button onclick={() => onselect(new Set())}>{tr('pl.none')}</button>
     <span class="dim">{selected.size} / {entries.length}</span>
   </div>
   <div class="list scroll">
@@ -34,7 +34,7 @@
         <span class="dim num">{e.index}</span>
         <img class="thumb" src={e.thumbnail || undefined} alt="" loading="lazy" />
         <span class="grow ellipsis">{e.title}</span>
-        {#if downloaded.has(e.id)}<span class="ok">downloaded</span>{/if}
+        {#if downloaded.has(e.id)}<span class="ok">{tr('pl.downloaded')}</span>{/if}
         <span class="dim">{formatDuration(e.duration)}</span>
       </label>
     {/each}
