@@ -1,0 +1,693 @@
+//! Ad blocking for the Browse tab with adblock-rust, the engine inside Brave.
+//!
+//! - Network: every request of the Browse webview is checked (`check`); Windows hooks it in
+//!   `netfilter_win.rs`, Linux needs content rules (youtube-downloader-N9).
+//! - Cosmetic filters and scriptlets: YouTube's video ads are not blockable by URL, so uBO's
+//!   scriptlets (json-prune, set-constant, ...) run in every frame before the page's scripts
+//!   (`init_scripts`); other sites get their hiding rules when a page has loaded (`page_script`).
+//!
+//! The filter lists are downloaded at start when older than a day and then once a day; the
+//! compiled engine is kept in `<app data>/adblock/engine.dat` so that a start needs no network.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use adblock::cosmetic_filter_cache::{ProceduralOrActionFilter, UrlSpecificResources};
+use adblock::lists::{FilterSet, ParseOptions};
+use adblock::request::Request;
+use adblock::resources::{PermissionMask, Resource};
+use adblock::Engine;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, EventTarget, Manager, State};
+
+const UASSETS: &str = "https://ublockorigin.github.io/uAssets/filters/";
+const BRAVE_LISTS: &str = "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-lists/";
+/// Brave's own scriptlets (brave-youtube-*.js and others named by its lists).
+const BRAVE_RESOURCES: &str = "https://raw.githubusercontent.com/brave/adblock-resources/master/dist/resources.json";
+/// uBO's scriptlets, made by scripts/adblock-resources.mjs; the app also ships this file.
+const UBO_RESOURCES: &str =
+    "https://raw.githubusercontent.com/MihailCosmin/youtube-downloader/main/ytd/src-tauri/adblock/ubo-resources.json";
+const BUNDLED_UBO: &str = include_str!("../adblock/ubo-resources.json");
+/// Lists older than this are downloaded again.
+const MAX_AGE: Duration = Duration::from_secs(24 * 3600);
+/// Bit 0 lets a list use uBO's `trusted-*` scriptlets; the app trusts all of its lists, as Brave does.
+const TRUSTED: PermissionMask = PermissionMask::from_bits(1);
+
+/// Hosts whose scriptlets are part of the webview's start script, so that they run before
+/// the page's own scripts (the Browse tab is for YouTube).
+pub const START_HOSTS: &[&str] = &[
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "www.youtube-nocookie.com",
+];
+
+/// The filter lists: Brave's default set without its Android and experimental lists.
+pub fn lists() -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = vec![("ublock-filters".into(), format!("{UASSETS}filters.txt"))];
+    // uBO keeps one list per year; the current one may not exist yet in January
+    for year in 2020..=current_year() {
+        v.push((format!("ublock-{year}"), format!("{UASSETS}filters-{year}.txt")));
+    }
+    for (name, file) in [
+        ("ublock-general", "filters-general.txt"),
+        ("ublock-unbreak", "unbreak.txt"),
+        ("ublock-quick-fixes", "quick-fixes.txt"),
+        ("ublock-privacy", "privacy.txt"),
+    ] {
+        v.push((name.into(), format!("{UASSETS}{file}")));
+    }
+    v.push(("easylist".into(), "https://easylist.to/easylist/easylist.txt".into()));
+    v.push(("easyprivacy".into(), "https://easylist.to/easylist/easyprivacy.txt".into()));
+    // the brave-lists/ copy of brave-unbreak.txt is only a header
+    v.push(("brave-unbreak".into(), "https://raw.githubusercontent.com/brave/adblock-lists/master/brave-unbreak.txt".into()));
+    v.push(("brave-specific".into(), format!("{BRAVE_LISTS}brave-specific.txt")));
+    v
+}
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn current_year() -> i64 {
+    // days to civil year (Howard Hinnant's algorithm, year part only)
+    let days = (now() / 86_400) as i64 + 719_468;
+    let era = days.div_euclid(146_097);
+    let doe = days - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    era * 400 + yoe + if mp >= 10 { 1 } else { 0 }
+}
+
+// ---------------------------------------------------------------- list preprocessing
+
+/// What the `!#if` directives of uBO's lists test, for a Chromium webview (as Brave sets them).
+fn env_token(token: &str) -> bool {
+    matches!(token, "ext_ublock" | "env_chromium" | "cap_user_stylesheet" | "adguard_ext_chromium" | "adguard_ext_opera")
+}
+
+/// Evaluate an `!#if` expression: tokens, `!`, `&&`, `||` and parentheses.
+fn eval_condition(expr: &str) -> bool {
+    struct P<'a> {
+        s: &'a [u8],
+        i: usize,
+    }
+    impl P<'_> {
+        fn ws(&mut self) {
+            while self.i < self.s.len() && self.s[self.i].is_ascii_whitespace() {
+                self.i += 1;
+            }
+        }
+        fn eat(&mut self, t: &str) -> bool {
+            self.ws();
+            if self.s[self.i..].starts_with(t.as_bytes()) {
+                self.i += t.len();
+                true
+            } else {
+                false
+            }
+        }
+        fn or(&mut self) -> bool {
+            let mut v = self.and();
+            while self.eat("||") {
+                v |= self.and();
+            }
+            v
+        }
+        fn and(&mut self) -> bool {
+            let mut v = self.unary();
+            while self.eat("&&") {
+                v &= self.unary();
+            }
+            v
+        }
+        fn unary(&mut self) -> bool {
+            if self.eat("!") {
+                return !self.unary();
+            }
+            if self.eat("(") {
+                let v = self.or();
+                self.eat(")");
+                return v;
+            }
+            self.ws();
+            let start = self.i;
+            while self.i < self.s.len() && (self.s[self.i].is_ascii_alphanumeric() || self.s[self.i] == b'_') {
+                self.i += 1;
+            }
+            let token = std::str::from_utf8(&self.s[start..self.i]).unwrap_or("");
+            if token.is_empty() && self.i < self.s.len() {
+                self.i += 1; // skip what is not understood
+            }
+            env_token(token)
+        }
+    }
+    P { s: expr.as_bytes(), i: 0 }.or()
+}
+
+/// Apply the `!#if` / `!#else` / `!#endif` directives of uBO's lists, which adblock-rust
+/// does not read (it would load rules meant for Firefox or Safari too).
+pub fn preprocess(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut stack: Vec<bool> = Vec::new();
+    for line in text.lines() {
+        let t = line.trim_end();
+        if let Some(expr) = t.strip_prefix("!#if ") {
+            stack.push(eval_condition(expr));
+        } else if t == "!#else" {
+            if let Some(top) = stack.last_mut() {
+                *top = !*top;
+            }
+        } else if t == "!#endif" {
+            stack.pop();
+        } else if stack.iter().all(|c| *c) {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+fn count_rules(text: &str) -> usize {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('!') && !l.starts_with('['))
+        .count()
+}
+
+// ---------------------------------------------------------------- engine
+
+/// Compile lists (name, text) into an engine with these scriptlet resources.
+pub fn build_engine(lists: &[(String, String)], resources: Vec<Resource>) -> (Engine, usize) {
+    let mut set = FilterSet::new(false);
+    let opts = ParseOptions { permissions: TRUSTED, ..ParseOptions::default() };
+    let mut rules = 0;
+    for (_, text) in lists {
+        let text = preprocess(text);
+        rules += count_rules(&text);
+        set.add_filter_list(text, opts);
+    }
+    let mut engine = Engine::new_with_filter_set(set);
+    engine.use_resources(resources);
+    (engine, rules)
+}
+
+#[derive(Deserialize)]
+struct UboFile {
+    #[serde(default)]
+    source: String,
+    resources: Vec<Resource>,
+}
+
+/// uBO's resources from the text of ubo-resources.json, and the uBO version they come from.
+pub fn parse_ubo(text: &str) -> Option<(String, Vec<Resource>)> {
+    let f: UboFile = serde_json::from_str(text).ok()?;
+    (!f.resources.is_empty()).then_some((f.source, f.resources))
+}
+
+pub fn bundled_ubo() -> (String, Vec<Resource>) {
+    parse_ubo(BUNDLED_UBO).expect("bundled ubo-resources.json is valid")
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Verdict {
+    Allow,
+    Block,
+    /// Answer with this data: URL instead (`$redirect=noopjs` and the like).
+    Redirect(String),
+}
+
+/// The decision for one request: `kind` is adblock's request type (script, xhr, image, ...).
+pub fn check(engine: &Engine, url: &str, source: &str, kind: &str, method: &str) -> Verdict {
+    let Ok(request) = Request::new(url, source, kind, method) else { return Verdict::Allow };
+    let result = engine.check_network_request(&request);
+    if !result.should_block() {
+        return Verdict::Allow;
+    }
+    match result.redirect {
+        Some(r) => Verdict::Redirect(r),
+        None => Verdict::Block,
+    }
+}
+
+/// The CSS and the script that cosmetic resources ask for.
+fn css_and_js(res: &UrlSpecificResources) -> (String, String) {
+    let mut rules: Vec<String> = res.hide_selectors.iter().map(|s| format!("{s}{{display:none!important}}")).collect();
+    for action in &res.procedural_actions {
+        // procedural filters (:has-text, :upward, ...) need a JS engine of their own: only the CSS ones
+        if let Some((selector, style)) =
+            serde_json::from_str::<ProceduralOrActionFilter>(action).ok().and_then(|f| f.as_css())
+        {
+            rules.push(format!("{selector}{{{style}}}"));
+        }
+    }
+    rules.sort();
+    // one rule per selector: an invalid selector in a list would drop the whole list
+    (rules.join("\n"), res.injected_script.clone())
+}
+
+/// JS that runs the scriptlets at once and adds the CSS as soon as the document has a root.
+fn apply_js(css: &str, js: &str) -> String {
+    let mut s = String::new();
+    if !js.trim().is_empty() {
+        s.push_str("try{(function(){\n");
+        s.push_str(js);
+        s.push_str("\n})();}catch(e){}\n");
+    }
+    if !css.is_empty() {
+        let css = serde_json::to_string(css).unwrap_or_default();
+        s.push_str(&format!(
+            "(function(){{var add=function(){{var st=document.createElement('style');st.textContent={css};\
+             (document.head||document.documentElement).appendChild(st)}};\
+             if(document.documentElement)add();else document.addEventListener('readystatechange',add,{{once:true}})}})();\n"
+        ));
+    }
+    s
+}
+
+/// One start script per distinct set of rules of `START_HOSTS`, each guarded by its hosts
+/// (one broken scriptlet must not stop the others).
+pub fn init_scripts(engine: &Engine) -> Vec<String> {
+    let mut groups: BTreeMap<(String, String), Vec<&str>> = BTreeMap::new();
+    for host in START_HOSTS {
+        let res = engine.url_cosmetic_resources(&format!("https://{host}/"));
+        let (css, js) = css_and_js(&res);
+        if !css.is_empty() || !js.trim().is_empty() {
+            groups.entry((css, js)).or_default().push(host);
+        }
+    }
+    groups
+        .into_iter()
+        .map(|((css, js), hosts)| {
+            let test = hosts.iter().map(|h| format!("h==={}", serde_json::to_string(h).unwrap())).collect::<Vec<_>>();
+            format!(
+                "(function(){{var h=location.hostname;if(!({}))return;\n{}}})();",
+                test.join("||"),
+                apply_js(&css, &js)
+            )
+        })
+        .collect()
+}
+
+/// JS for a page that has loaded, on a host that is not in the start script (late, but its
+/// hiding rules still work), or None.
+pub fn page_script(engine: &Engine, url: &str) -> Option<String> {
+    let host = tauri::Url::parse(url).ok()?.host_str()?.to_string();
+    if START_HOSTS.contains(&host.as_str()) {
+        return None;
+    }
+    let (css, js) = css_and_js(&engine.url_cosmetic_resources(url));
+    let s = apply_js(&css, &js);
+    (!s.is_empty()).then(|| format!("if(!window.__ytdCosmetic){{window.__ytdCosmetic=1;\n{s}}}"))
+}
+
+// ---------------------------------------------------------------- app state
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    /// unix seconds of the last download of the lists, 0 = never
+    pub updated: u64,
+    /// filter rules in the engine
+    pub rules: usize,
+    pub lists: usize,
+    /// lists that could not be downloaded the last time (their older copy is used)
+    pub failed: Vec<String>,
+    /// where uBO's scriptlets come from ("uBlock Origin 1.77.4")
+    pub resources: String,
+    #[serde(skip_deserializing)]
+    pub ready: bool,
+    #[serde(skip_deserializing)]
+    pub updating: bool,
+    #[serde(skip_deserializing)]
+    pub error: String,
+}
+
+pub struct Adblock {
+    dir: PathBuf,
+    engine: RwLock<Option<Engine>>,
+    enabled: AtomicBool,
+    busy: AtomicBool,
+    status: Mutex<Status>,
+}
+
+impl Adblock {
+    pub fn new(dir: PathBuf) -> Self {
+        Self {
+            dir,
+            engine: RwLock::new(None),
+            enabled: AtomicBool::new(true),
+            busy: AtomicBool::new(false),
+            status: Mutex::new(Status::default()),
+        }
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.enabled.load(Ordering::Relaxed)
+    }
+
+    pub fn status(&self) -> Status {
+        self.status.lock().unwrap().clone()
+    }
+
+    pub fn check(&self, url: &str, source: &str, kind: &str, method: &str) -> Verdict {
+        if !self.enabled() {
+            return Verdict::Allow;
+        }
+        match self.engine.read().unwrap().as_ref() {
+            Some(e) => check(e, url, source, kind, method),
+            None => Verdict::Allow,
+        }
+    }
+
+    pub fn init_scripts(&self) -> Vec<String> {
+        if !self.enabled() {
+            return Vec::new();
+        }
+        self.engine.read().unwrap().as_ref().map(init_scripts).unwrap_or_default()
+    }
+
+    pub fn page_script(&self, url: &str) -> Option<String> {
+        if !self.enabled() {
+            return None;
+        }
+        self.engine.read().unwrap().as_ref().and_then(|e| page_script(e, url))
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.dir.join(name)
+    }
+
+    /// Load the engine compiled the last time. False when there is none (or it is unreadable).
+    fn load(&self) -> bool {
+        let (Ok(data), Ok(res)) = (std::fs::read(self.path("engine.dat")), std::fs::read_to_string(self.path("resources.json")))
+        else {
+            return false;
+        };
+        let Ok(resources) = serde_json::from_str::<Vec<Resource>>(&res) else { return false };
+        let mut engine = Engine::default();
+        if engine.deserialize(&data).is_err() {
+            return false; // written by another adblock-rust version: compile again
+        }
+        engine.use_resources(resources);
+        let meta = std::fs::read_to_string(self.path("meta.json")).ok();
+        let mut status: Status = meta.and_then(|m| serde_json::from_str(&m).ok()).unwrap_or_default();
+        status.ready = true;
+        *self.engine.write().unwrap() = Some(engine);
+        *self.status.lock().unwrap() = status;
+        true
+    }
+
+    fn stale(&self) -> bool {
+        let s = self.status.lock().unwrap();
+        !s.ready || now().saturating_sub(s.updated) > MAX_AGE.as_secs()
+    }
+}
+
+fn read_cache(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path).ok().filter(|t| !t.is_empty())
+}
+
+fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+/// reqwest without a TLS provider of its own: ring, as the updater plugin uses.
+#[allow(deprecated)]
+fn install_tls() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
+async fn fetch(client: &reqwest::Client, url: &str) -> Result<String, String> {
+    let r = client.get(url).send().await.map_err(|e| e.to_string())?;
+    if !r.status().is_success() {
+        return Err(format!("{url}: {}", r.status()));
+    }
+    r.text().await.map_err(|e| e.to_string())
+}
+
+/// A downloaded filter list, not an error page.
+fn looks_like_list(text: &str) -> bool {
+    let head = text.trim_start();
+    !head.is_empty() && !head.starts_with('<')
+}
+
+fn emit_status(app: &AppHandle, status: &Status) {
+    let _ = app.emit_to(EventTarget::webview("main"), "adblock-status", status);
+}
+
+fn set_status(app: &AppHandle, ab: &Adblock, f: impl FnOnce(&mut Status)) {
+    let s = {
+        let mut s = ab.status.lock().unwrap();
+        f(&mut s);
+        s.clone()
+    };
+    emit_status(app, &s);
+}
+
+/// Download the lists and resources, compile, save, and use the new engine.
+async fn update(app: &AppHandle, ab: &Arc<Adblock>) -> Result<(), String> {
+    install_tls();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(120))
+        .user_agent(concat!("ytd/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let lists_dir = ab.path("lists");
+    std::fs::create_dir_all(&lists_dir).map_err(|e| e.to_string())?;
+
+    let mut texts = Vec::new();
+    let mut failed = Vec::new();
+    for (name, url) in lists() {
+        let cache = lists_dir.join(format!("{name}.txt"));
+        match fetch(&client, &url).await {
+            Ok(t) if looks_like_list(&t) => {
+                let _ = write_atomic(&cache, t.as_bytes());
+                texts.push((name, t));
+            }
+            _ => {
+                // this year's list may not exist yet: not worth a message
+                if !(name.starts_with("ublock-20") && !cache.exists()) {
+                    failed.push(name.clone());
+                }
+                if let Some(t) = read_cache(&cache) {
+                    texts.push((name, t));
+                }
+            }
+        }
+    }
+    if texts.is_empty() {
+        return Err("no filter list could be downloaded".into());
+    }
+
+    let ubo_cache = ab.path("ubo-resources.json");
+    let (source, mut resources) = match fetch(&client, UBO_RESOURCES).await.ok().and_then(|t| parse_ubo(&t).map(|r| (t, r))) {
+        Some((text, parsed)) => {
+            let _ = write_atomic(&ubo_cache, text.as_bytes());
+            parsed
+        }
+        None => read_cache(&ubo_cache).and_then(|t| parse_ubo(&t)).unwrap_or_else(bundled_ubo),
+    };
+    let brave_cache = ab.path("brave-resources.json");
+    let brave = match fetch(&client, BRAVE_RESOURCES).await {
+        Ok(t) if serde_json::from_str::<Vec<Resource>>(&t).is_ok() => {
+            let _ = write_atomic(&brave_cache, t.as_bytes());
+            t
+        }
+        _ => read_cache(&brave_cache).unwrap_or_else(|| "[]".into()),
+    };
+    resources.extend(serde_json::from_str::<Vec<Resource>>(&brave).unwrap_or_default());
+
+    let count = texts.len();
+    let resources_json = serde_json::to_vec(&resources).map_err(|e| e.to_string())?;
+    let (engine, rules) = tauri::async_runtime::spawn_blocking(move || build_engine(&texts, resources))
+        .await
+        .map_err(|e| e.to_string())?;
+    write_atomic(&ab.path("engine.dat"), &engine.serialize())?;
+    write_atomic(&ab.path("resources.json"), &resources_json)?;
+    let status = Status {
+        updated: now(),
+        rules,
+        lists: count,
+        failed,
+        resources: source,
+        ready: true,
+        ..Status::default()
+    };
+    write_atomic(&ab.path("meta.json"), &serde_json::to_vec(&status).unwrap_or_default())?;
+    *ab.engine.write().unwrap() = Some(engine);
+    *ab.status.lock().unwrap() = status;
+    crate::browse::rules_changed(app);
+    Ok(())
+}
+
+/// Run one update unless one runs already; the result goes to the status and its event.
+async fn run_update(app: &AppHandle, ab: &Arc<Adblock>) {
+    if ab.busy.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    set_status(app, ab, |s| {
+        s.updating = true;
+        s.error.clear();
+    });
+    let result = update(app, ab).await;
+    ab.busy.store(false, Ordering::SeqCst);
+    set_status(app, ab, |s| {
+        s.updating = false;
+        if let Err(e) = result {
+            s.error = e;
+        }
+    });
+}
+
+/// Load the saved engine, then keep the lists at most a day old.
+pub fn start(app: &AppHandle) -> Result<(), String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("adblock");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let ab = Arc::new(Adblock::new(dir));
+    app.manage(ab.clone());
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if ab.load() {
+            crate::browse::rules_changed(&app);
+            emit_status(&app, &ab.status());
+        }
+        loop {
+            if ab.stale() {
+                tauri::async_runtime::block_on(run_update(&app, &ab));
+            }
+            std::thread::sleep(Duration::from_secs(3600));
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn adblock_status(ab: State<'_, Arc<Adblock>>) -> Status {
+    ab.status()
+}
+
+#[tauri::command]
+pub async fn adblock_update(app: AppHandle, ab: State<'_, Arc<Adblock>>) -> Result<Status, String> {
+    let ab = ab.inner().clone();
+    run_update(&app, &ab).await;
+    let s = ab.status();
+    if s.error.is_empty() {
+        Ok(s)
+    } else {
+        Err(s.error)
+    }
+}
+
+#[tauri::command]
+pub fn adblock_set_enabled(app: AppHandle, ab: State<'_, Arc<Adblock>>, on: bool) {
+    if ab.enabled.swap(on, Ordering::SeqCst) != on {
+        crate::browse::rules_changed(&app);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn engine(list: &str) -> Engine {
+        build_engine(&[("test".into(), list.into())], bundled_ubo().1).0
+    }
+
+    #[test]
+    fn preprocess_keeps_chromium_rules_only() {
+        let text = "a\n!#if env_firefox\nfirefox\n!#else\nnot-firefox\n!#endif\n!#if env_chromium && !env_mobile\nchromium\n!#if (env_safari || ext_ublock)\nnested\n!#endif\n!#endif\nz\n";
+        assert_eq!(preprocess(text), "a\nnot-firefox\nchromium\nnested\nz\n");
+        assert!(!eval_condition("false"));
+        assert!(eval_condition("!false && (env_chromium || env_safari)"));
+    }
+
+    #[test]
+    fn blocks_a_known_ad_request() {
+        let e = engine("||doubleclick.net^\n||youtube.com/pagead/\n@@||youtube.com/pagead/allowed$xhr\n");
+        let page = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+        assert_eq!(check(&e, "https://googleads.g.doubleclick.net/pagead/id", page, "xhr", "GET"), Verdict::Block);
+        assert_eq!(check(&e, "https://www.youtube.com/pagead/viewthroughconversion/1/", page, "image", "GET"), Verdict::Block);
+        assert_eq!(check(&e, "https://www.youtube.com/pagead/allowed", page, "xhr", "GET"), Verdict::Allow);
+        assert_eq!(check(&e, "https://www.youtube.com/youtubei/v1/player", page, "xhr", "POST"), Verdict::Allow);
+        assert_eq!(check(&e, "https://rr1---sn-x.googlevideo.com/videoplayback?id=1", page, "media", "GET"), Verdict::Allow);
+    }
+
+    #[test]
+    fn redirects_to_a_resource() {
+        let e = engine("||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima.js\n");
+        let v = check(&e, "https://imasdk.googleapis.com/js/sdkloader/ima3.js", "https://example.com/", "script", "GET");
+        assert!(matches!(v, Verdict::Redirect(ref r) if r.starts_with("data:application/javascript;base64,")), "{v:?}");
+    }
+
+    #[test]
+    fn injects_scriptlets_on_youtube_before_page_scripts() {
+        let e = engine(
+            "youtube.com##+js(json-prune, playerResponse.adPlacements playerResponse.playerAds adPlacements)\n\
+             youtube.com##+js(trusted-replace-fetch-response, /\"adPlacements.*?\"\\}\\}\\}\\],/, , player?)\n\
+             www.youtube.com##ytd-ad-slot-renderer\n\
+             example.com##.banner\n",
+        );
+        let scripts = init_scripts(&e);
+        assert!(!scripts.is_empty() && scripts.len() < START_HOSTS.len(), "hosts with the same rules share a script");
+        assert!(!scripts.iter().any(|s| s.contains("youtube-nocookie")), "no rules there");
+        let s = scripts.iter().find(|s| s.contains("h===\"www.youtube.com\"")).expect("www.youtube.com");
+        assert!(s.contains("function jsonPrune"), "uBO's json-prune with its dependencies");
+        assert!(s.contains("playerResponse.adPlacements"));
+        assert!(s.contains("function trustedReplaceFetchResponse"), "trusted scriptlets are allowed");
+        assert!(s.contains("ytd-ad-slot-renderer{display:none!important}"));
+        assert!(!s.contains(".banner"));
+        // example.com gets its rules after loading; YouTube is not done twice
+        assert!(page_script(&e, "https://example.com/a").unwrap().contains(".banner{display:none!important}"));
+        assert!(page_script(&e, "https://www.youtube.com/watch?v=1").is_none());
+    }
+
+    #[test]
+    fn engine_survives_serialization() {
+        let e = engine("||doubleclick.net^\n");
+        let mut back = Engine::default();
+        back.deserialize(&e.serialize()).unwrap();
+        assert_eq!(check(&back, "https://ad.doubleclick.net/x", "https://www.youtube.com/", "script", "GET"), Verdict::Block);
+    }
+
+    #[test]
+    fn year_is_plausible() {
+        assert!((2026..2100).contains(&current_year()));
+    }
+
+    /// Downloads the real lists: `cargo test -p ytd adblock -- --ignored`.
+    #[test]
+    #[ignore]
+    fn real_lists_block_youtube_ads() {
+        let rt = tauri::async_runtime::block_on(async {
+            install_tls();
+            let client = reqwest::Client::new();
+            let mut texts = Vec::new();
+            for (name, url) in lists() {
+                if let Ok(t) = fetch(&client, &url).await {
+                    if looks_like_list(&t) {
+                        texts.push((name, t));
+                    }
+                }
+            }
+            texts
+        });
+        assert!(rt.len() >= 10, "lists downloaded: {}", rt.len());
+        let started = std::time::Instant::now();
+        let (e, rules) = build_engine(&rt, bundled_ubo().1);
+        eprintln!("{rules} rules, compiled in {:?}", started.elapsed());
+        let page = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+        // uBO answers this one with an empty text ($redirect=nooptext)
+        assert_ne!(check(&e, "https://googleads.g.doubleclick.net/pagead/id", page, "xhr", "GET"), Verdict::Allow);
+        let s = init_scripts(&e).join("\n");
+        assert!(s.contains("function jsonPrune") || s.contains("function jsonEdit"), "YouTube scriptlets");
+        eprintln!("start script: {} KB", s.len() / 1024);
+    }
+}

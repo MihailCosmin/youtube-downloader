@@ -8,7 +8,7 @@ import { parseLaunchArgs } from '../engine/launch';
 import { extractUrls } from '../engine/probe';
 import { presetLabel, setLanguage, t } from '../i18n';
 import { tauriBackend } from '../tauri';
-import { app, guard, toast, ui } from './store.svelte';
+import { app, guard, toast, ui, type AdblockStatus } from './store.svelte';
 import { checkForUpdate, restartedByUpdate } from './updater';
 
 export function downloadUrls(urls: string[], presetId = '') {
@@ -61,6 +61,7 @@ export function applySettings() {
   applyLanguage();
   applyTheme();
   void guard(applyHotkey);
+  void guard(() => invoke('adblock_set_enabled', { on: app.settings.adblock }));
 }
 
 function watchClipboard() {
@@ -106,6 +107,9 @@ export async function start() {
   await listen<string[]>('launch', e => handleArgs(e.payload));
   await listen('tray-paste', () => void guard(downloadClipboard));
   await listen('quit-requested', () => void guard(quit));
+  await listen<{ url: string; title: string }>('browse-page', e => { ui.page = e.payload; });
+  await listen<AdblockStatus>('adblock-status', e => { ui.adblock = e.payload; });
+  void invoke<AdblockStatus>('adblock_status').then(s => { ui.adblock = s; }).catch(e => console.warn(e));
   await getCurrentWindow().onCloseRequested(async e => {
     e.preventDefault();
     if (app.settings.closeToTray) await getCurrentWindow().hide();

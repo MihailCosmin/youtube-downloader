@@ -3,7 +3,7 @@
 import { App } from '../engine/app';
 import { errorText, setLanguage, t, type Key, type Params } from '../i18n';
 
-export type View = 'download' | 'queue' | 'history' | 'subs' | 'presets' | 'expert' | 'settings';
+export type View = 'download' | 'browse' | 'queue' | 'history' | 'subs' | 'presets' | 'expert' | 'settings';
 
 export const app = new App();
 export const ui = $state({
@@ -22,8 +22,17 @@ export const ui = $state({
   /** progress text while the update is installed */
   updating: '',
   /** the banner was closed */
-  updateLater: false
+  updateLater: false,
+  /** what the Browse tab shows */
+  page: { url: '', title: '' },
+  /** the ad blocker of the Browse tab (adblock.rs Status) */
+  adblock: null as AdblockStatus | null
 });
+
+export interface AdblockStatus {
+  updated: number; rules: number; lists: number; failed: string[]; resources: string;
+  ready: boolean; updating: boolean; error: string;
+}
 
 /** `t` for components: they render again when the language changes. */
 export function tr(key: Key, params?: Params): string {

@@ -79,6 +79,8 @@ export interface Settings {
   closeToTray: boolean;
   /** look for a new version of the app at start and once a day */
   checkUpdates: boolean;
+  /** block ads in the Browse tab */
+  adblock: boolean;
   defaultPreset: string;
   /** options and free text applied to every download, below the preset's own */
   globalExpert: ExpertOpts;

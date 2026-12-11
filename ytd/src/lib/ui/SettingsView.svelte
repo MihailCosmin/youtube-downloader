@@ -1,7 +1,8 @@
 <script lang="ts">
   import { backend } from '../engine/backend';
   import type { Settings } from '../engine/types';
-  import { LANGUAGES, presetLabel, type LangSetting } from '../i18n';
+  import { dateLocale, LANGUAGES, presetLabel, type LangSetting } from '../i18n';
+  import { invoke } from '@tauri-apps/api/core';
   import { app, guard, toast, tr, ui } from './store.svelte';
   import { applySettings } from './integration';
   import { appVersion, checkForUpdate, installUpdate } from './updater';
@@ -39,6 +40,11 @@
     checking = false;
     ui.updateLater = false;
     if (found === '') toast(tr('set.upToDate'));
+  }
+  const ab = $derived(ui.adblock);
+  async function updateLists() {
+    const s = await guard(() => invoke<typeof ui.adblock>('adblock_update'));
+    if (s) { ui.adblock = s; toast(tr('set.listsUpdated')); }
   }
   async function update() {
     updating = true;
@@ -116,6 +122,20 @@
   </section>
 
   <section class="panel">
+    <h3>{tr('nav.browse')}</h3>
+    <div class="checks"><label><input type="checkbox" checked={s.adblock} onchange={e => set({ adblock: e.currentTarget.checked })} />{tr('set.adblock')}</label></div>
+    <div class="row"><span class="label">{tr('set.lists')}</span>
+      <span class="grow dim">
+        {#if ab?.updating}{tr('set.listsUpdating')}
+        {:else if ab?.ready}{tr('set.listsInfo', { rules: ab.rules.toLocaleString(dateLocale()), lists: ab.lists, date: new Date(ab.updated * 1000).toLocaleString(dateLocale()) })}
+        {:else}{tr('set.listsNone')}{/if}
+      </span>
+      <button disabled={!!ab?.updating} onclick={updateLists}>{tr('set.updateLists')}</button></div>
+    {#if ab?.failed.length}<div class="dim small">{tr('set.listsFailed', { names: ab.failed.join(', ') })}</div>{/if}
+    {#if ab?.error && !ab.updating}<div class="bad small">{ab.error}</div>{/if}
+  </section>
+
+  <section class="panel">
     <h3>{tr('set.engine')}</h3>
     {#each ENGINE as [key, tool]}
       <div class="row"><span class="label">{tool}</span>
@@ -136,4 +156,5 @@
   section { display: flex; flex-direction: column; gap: 10px; flex: none; }
   h3 { margin: 0; font-size: 14px; }
   .label { width: 90px; color: var(--dim); font-size: 12px; }
+  .small { font-size: 12px; }
 </style>

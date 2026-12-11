@@ -5,6 +5,7 @@ type Row = readonly [en: string, ro: string, de: string, fr: string, es: string,
 export const STRINGS = {
   // navigation
   'nav.download': ['Download', 'Descărcare', 'Herunterladen', 'Télécharger', 'Descargar', 'Scarica'],
+  'nav.browse': ['Browse', 'Navigare', 'Browser', 'Naviguer', 'Navegar', 'Naviga'],
   'nav.queue': ['Queue', 'Coadă', 'Warteschlange', 'File d’attente', 'Cola', 'Coda'],
   'nav.history': ['History', 'Istoric', 'Verlauf', 'Historique', 'Historial', 'Cronologia'],
   'nav.subs': ['Subscriptions', 'Abonamente', 'Abonnements', 'Abonnements', 'Suscripciones', 'Iscrizioni'],
@@ -108,6 +109,23 @@ export const STRINGS = {
   'opt.title': ['Options of this download / preset', 'Opțiunile acestei descărcări / profil', 'Optionen für diesen Download / dieses Profil', 'Options de ce téléchargement / profil', 'Opciones de esta descarga / perfil', 'Opzioni di questo download / profilo'],
   'opt.done': ['Done', 'Gata', 'Fertig', 'Terminé', 'Listo', 'Fatto'],
 
+  // browse tab
+  'br.back': ['Back', 'Înapoi', 'Zurück', 'Précédent', 'Atrás', 'Indietro'],
+  'br.forward': ['Forward', 'Înainte', 'Vorwärts', 'Suivant', 'Adelante', 'Avanti'],
+  'br.reload': ['Reload', 'Reîncarcă', 'Neu laden', 'Actualiser', 'Recargar', 'Ricarica'],
+  'br.home': ['YouTube home', 'Pagina principală YouTube', 'YouTube-Startseite', 'Accueil YouTube', 'Inicio de YouTube', 'Home di YouTube'],
+  'br.address': ['Address or YouTube search', 'Adresă sau căutare pe YouTube', 'Adresse oder YouTube-Suche', 'Adresse ou recherche YouTube', 'Dirección o búsqueda en YouTube', 'Indirizzo o ricerca su YouTube'],
+  'br.video': ['Video on this page', 'Videoclip pe această pagină', 'Video auf dieser Seite', 'Vidéo sur cette page', 'Vídeo en esta página', 'Video in questa pagina'],
+  'br.videoInPlaylist': ['Video of a playlist on this page', 'Videoclip dintr-o listă de redare pe această pagină', 'Video einer Playlist auf dieser Seite', 'Vidéo d’une playlist sur cette page', 'Vídeo de una lista en esta página', 'Video di una playlist in questa pagina'],
+  'br.playlist': ['Playlist on this page', 'Listă de redare pe această pagină', 'Playlist auf dieser Seite', 'Playlist sur cette page', 'Lista de reproducción en esta página', 'Playlist in questa pagina'],
+  'br.nothing': ['Nothing to download on this page', 'Nimic de descărcat pe această pagină', 'Auf dieser Seite gibt es nichts herunterzuladen', 'Rien à télécharger sur cette page', 'Nada que descargar en esta página', 'Niente da scaricare in questa pagina'],
+  'br.hint': ['Open a video or a playlist', 'Deschide un videoclip sau o listă de redare', 'Öffne ein Video oder eine Playlist', 'Ouvrez une vidéo ou une playlist', 'Abre un vídeo o una lista de reproducción', 'Apri un video o una playlist'],
+  'br.downloadNow': ['Download now', 'Descarcă acum', 'Jetzt herunterladen', 'Télécharger maintenant', 'Descargar ahora', 'Scarica ora'],
+  'br.downloadNowTip': ['Download this video now (it goes to the top of the queue)', 'Descarcă acest videoclip acum (trece în fața cozii)', 'Dieses Video jetzt herunterladen (es kommt an den Anfang der Warteschlange)', 'Télécharger cette vidéo maintenant (elle passe en tête de la file)', 'Descargar este vídeo ahora (pasa al principio de la cola)', 'Scarica ora questo video (va in cima alla coda)'],
+  'br.addToQueue': ['Add to queue', 'Adaugă în coadă', 'Zur Warteschlange', 'Ajouter à la file', 'Añadir a la cola', 'Aggiungi alla coda'],
+  'br.inQueue': ['In the queue', 'În coadă', 'In der Warteschlange', 'Dans la file', 'En la cola', 'In coda'],
+  'br.grabPlaylist': ['Grab playlist', 'Preia lista de redare', 'Playlist übernehmen', 'Récupérer la playlist', 'Tomar la lista', 'Prendi la playlist'],
+  'br.grabTip': ['Choose the videos of this playlist to download', 'Alege videoclipurile din această listă pentru descărcare', 'Videos dieser Playlist zum Herunterladen auswählen', 'Choisir les vidéos de cette playlist à télécharger', 'Elegir los vídeos de esta lista para descargar', 'Scegli i video di questa playlist da scaricare'],
   // playlist table
   'pl.query': ['Select: 3-10, 15, new, or words from the title; then Enter', 'Selectează: 3-10, 15, noi sau cuvinte din titlu; apoi Enter', 'Auswählen: 3-10, 15, neu oder Wörter aus dem Titel; dann Enter', 'Sélectionner : 3-10, 15, nouveaux ou des mots du titre ; puis Entrée', 'Seleccionar: 3-10, 15, nuevos o palabras del título; luego Intro', 'Seleziona: 3-10, 15, nuovi o parole del titolo; poi Invio'],
   'pl.new': ['new', 'noi', 'neu', 'nouveaux', 'nuevos', 'nuovi'],
@@ -249,6 +267,14 @@ export const STRINGS = {
   'set.jsSolver': ['Solve YouTube’s JavaScript challenges (deno, solver from GitHub)', 'Rezolvă verificările JavaScript ale YouTube (deno, solver de pe GitHub)', 'JavaScript-Prüfungen von YouTube lösen (deno, Solver von GitHub)', 'Résoudre les défis JavaScript de YouTube (deno, solveur depuis GitHub)', 'Resolver los retos JavaScript de YouTube (deno, solucionador de GitHub)', 'Risolvi le verifiche JavaScript di YouTube (deno, solver da GitHub)'],
   'set.updates': ['Updates', 'Actualizări', 'Updates', 'Mises à jour', 'Versiones', 'Versioni'],
   'set.updating': ['Updating…', 'Se actualizează…', 'Wird aktualisiert…', 'Mise à jour…', 'Actualizando…', 'Aggiornamento…'],
+  'set.adblock': ['Block ads (Brave’s ad-block engine with the EasyList, uBlock Origin and Brave lists)', 'Blochează reclamele (motorul de blocare al Brave, cu listele EasyList, uBlock Origin și Brave)', 'Werbung blockieren (Werbeblocker von Brave mit den Listen von EasyList, uBlock Origin und Brave)', 'Bloquer les publicités (moteur de blocage de Brave avec les listes EasyList, uBlock Origin et Brave)', 'Bloquear anuncios (motor de bloqueo de Brave con las listas de EasyList, uBlock Origin y Brave)', 'Blocca la pubblicità (motore di blocco di Brave con gli elenchi EasyList, uBlock Origin e Brave)'],
+  'set.lists': ['Filter lists', 'Liste de filtre', 'Filterlisten', 'Listes de filtres', 'Listas de filtros', 'Elenchi di filtri'],
+  'set.listsInfo': ['{rules} rules from {lists} lists, updated {date}', '{rules} reguli din {lists} liste, actualizate {date}', '{rules} Regeln aus {lists} Listen, aktualisiert {date}', '{rules} règles de {lists} listes, mises à jour {date}', '{rules} reglas de {lists} listas, actualizadas {date}', '{rules} regole da {lists} elenchi, aggiornati {date}'],
+  'set.listsNone': ['Not downloaded yet', 'Nedescărcate încă', 'Noch nicht heruntergeladen', 'Pas encore téléchargées', 'Aún no descargadas', 'Non ancora scaricati'],
+  'set.listsFailed': ['Not reached this time (the older copy is used): {names}', 'Indisponibile de data aceasta (se folosește copia veche): {names}', 'Diesmal nicht erreichbar (die ältere Kopie wird verwendet): {names}', 'Injoignables cette fois (l’ancienne copie est utilisée) : {names}', 'No accesibles esta vez (se usa la copia anterior): {names}', 'Non raggiungibili questa volta (si usa la copia precedente): {names}'],
+  'set.updateLists': ['Update lists now', 'Actualizează listele acum', 'Listen jetzt aktualisieren', 'Mettre à jour les listes', 'Actualizar las listas ahora', 'Aggiorna gli elenchi ora'],
+  'set.listsUpdating': ['Updating the lists…', 'Se actualizează listele…', 'Listen werden aktualisiert…', 'Mise à jour des listes…', 'Actualizando las listas…', 'Aggiornamento degli elenchi…'],
+  'set.listsUpdated': ['Filter lists updated', 'Listele de filtre au fost actualizate', 'Filterlisten aktualisiert', 'Listes de filtres mises à jour', 'Listas de filtros actualizadas', 'Elenchi di filtri aggiornati'],
   'set.updateYtdlp': ['Update yt-dlp', 'Actualizează yt-dlp', 'yt-dlp aktualisieren', 'Mettre à jour yt-dlp', 'Actualizar yt-dlp', 'Aggiorna yt-dlp'],
 
   // tray menu

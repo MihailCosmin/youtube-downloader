@@ -131,8 +131,8 @@ export class App {
   }
 
   /** Add URLs that were not probed (clipboard, hotkey, command line, several lines). */
-  addUrls(urls: string[], preset: Preset = this.preset(this.settings.defaultPreset)) {
-    return this.queue.add(urls.map(url => ({ url, preset })));
+  addUrls(urls: string[], preset: Preset = this.preset(this.settings.defaultPreset), first = false) {
+    return this.queue.add(urls.map(url => ({ url, preset })), first);
   }
 
   private entryJob(e: ProbeEntry, list: ProbeResult, preset: Preset, extra: Partial<NewJob> = {}): NewJob {

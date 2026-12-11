@@ -4,6 +4,7 @@
   import { downloadUrls, start } from './integration';
   import { installUpdate } from './updater';
   import DownloadView from './DownloadView.svelte';
+  import BrowseView from './BrowseView.svelte';
   import QueueView from './QueueView.svelte';
   import HistoryView from './HistoryView.svelte';
   import SubsView from './SubsView.svelte';
@@ -11,7 +12,7 @@
   import ExpertView from './ExpertView.svelte';
   import SettingsView from './SettingsView.svelte';
 
-  const NAV: View[] = ['download', 'queue', 'history', 'subs', 'presets', 'expert', 'settings'];
+  const NAV: View[] = ['download', 'browse', 'queue', 'history', 'subs', 'presets', 'expert', 'settings'];
   const open = $derived((ui.rev, app.queue.jobs.filter(j => j.status !== 'done' && j.status !== 'canceled').length));
 
   onMount(() => void guard(start));
@@ -47,7 +48,8 @@
     {:else}
       <!-- the download view keeps its probe result while another view is shown -->
       <div class="page" hidden={ui.view !== 'download'}><DownloadView /></div>
-      {#if ui.view === 'queue'}<div class="page"><QueueView /></div>
+      {#if ui.view === 'browse'}<div class="page"><BrowseView /></div>
+      {:else if ui.view === 'queue'}<div class="page"><QueueView /></div>
       {:else if ui.view === 'history'}<div class="page"><HistoryView /></div>
       {:else if ui.view === 'subs'}<div class="page"><SubsView /></div>
       {:else if ui.view === 'presets'}<div class="page"><PresetsView /></div>
@@ -56,7 +58,8 @@
       {/if}
     {/if}
   </main>
-  {#if ui.toast}<button class="toast" onclick={() => (ui.toast = '')}>{ui.toast}</button>{/if}
+  <!-- the Browse tab's webview would cover it: that tab shows the message in its action bar -->
+  {#if ui.toast && ui.view !== 'browse'}<button class="toast" onclick={() => (ui.toast = '')}>{ui.toast}</button>{/if}
 </div>
 
 <style>

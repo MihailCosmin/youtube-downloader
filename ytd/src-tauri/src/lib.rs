@@ -1,5 +1,9 @@
+mod adblock;
+mod browse;
 mod engine;
 mod files;
+#[cfg(windows)]
+mod netfilter_win;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -93,7 +97,16 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(engine::Running::default())
+        .manage(browse::Browse::default())
         .invoke_handler(tauri::generate_handler![
+            adblock::adblock_status,
+            adblock::adblock_update,
+            adblock::adblock_set_enabled,
+            browse::browse_show,
+            browse::browse_hide,
+            browse::browse_bounds,
+            browse::browse_go,
+            browse::browse_page,
             engine::engine_spawn,
             engine::engine_kill,
             engine::engine_run,
@@ -117,6 +130,9 @@ pub fn run() {
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 let _ = app.deep_link().register_all();
+            }
+            if let Err(e) = adblock::start(app.handle()) {
+                eprintln!("no ad blocking: {e}");
             }
             if let Err(e) = tray(app.handle()) {
                 eprintln!("no tray icon: {e}");

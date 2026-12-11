@@ -238,18 +238,18 @@
     {
       "id": "youtube-downloader-N8",
       "section": "main",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "opus",
       "effort": "high",
       "short": "ytd: Browse tab with Brave's ad-block engine (adblock-rust), Download / Grab playlist bar",
-      "details": "User decision 11.12.2026: in-app browser tab inside ytd, not a wrapped Brave. A second Tauri webview (Browse tab) opens youtube.com; an action bar like the old app's (src/widgets/downloads/action_bar.py) shows the current page: Download this video / Add to queue / Grab playlist (selectable list as for a pasted playlist). Ad blocking with adblock-rust (crate adblock, the engine inside Brave, MPL-2.0) in the Rust backend: network blocking through WebView2 WebResourceRequested on Windows; cosmetic filters and uBlock/Brave scriptlets (json-prune etc.) injected as initialization scripts in all frames before page scripts run, since YouTube video ads are not blockable by URL alone. Filter lists (EasyList, EasyPrivacy, uBlock filters + quick fixes, Brave lists) and the scriptlet resources downloaded at start and once a day, engine serialized to the app data folder; settings: blocking on/off, list update now. Login to YouTube kept in the webview profile. Tests: engine blocks a known ad request and injects the scriptlets (unit), visual check on a real YouTube video and playlist. Linux network blocking is youtube-downloader-N9.",
+      "details": "User decision 11.12.2026: in-app browser tab inside ytd, not a wrapped Brave. A second Tauri webview (Browse tab) opens youtube.com; an action bar like the old app's (src/widgets/downloads/action_bar.py) shows the current page: Download this video / Add to queue / Grab playlist (selectable list as for a pasted playlist). Ad blocking with adblock-rust (crate adblock, the engine inside Brave, MPL-2.0) in the Rust backend: network blocking through WebView2 WebResourceRequested on Windows; cosmetic filters and uBlock/Brave scriptlets (json-prune etc.) injected as initialization scripts in all frames before page scripts run, since YouTube video ads are not blockable by URL alone. Filter lists (EasyList, EasyPrivacy, uBlock filters + quick fixes, Brave lists) and the scriptlet resources downloaded at start and once a day, engine serialized to the app data folder; settings: blocking on/off, list update now. Login to YouTube kept in the webview profile. Tests: engine blocks a known ad request and injects the scriptlets (unit), visual check on a real YouTube video and playlist. Linux network blocking is youtube-downloader-N9. Done 11.12.2026: Browse tab built. src-tauri/src/browse.rs: second webview (tauri unstable add_child) over the tab, placed in physical pixels (logical units were 12 % off on a 112 % screen), remade when rules change (at once if hidden or made before the first lists), new windows open in it; capability limited to the main webview. adblock.rs: adblock 0.13.7 (Send+Sync build), 16 lists (uBO filters + 2020-2026 + general/unbreak/quick-fixes/privacy, EasyList, EasyPrivacy, Brave unbreak/specific) with an !#if preprocessor, all trusted (permission bit 0), downloaded at start if older than a day and daily, cached per list, engine.dat/resources.json/meta.json in <app data>/adblock; scriptlets + YouTube hiding CSS as all-frame init scripts, other sites get CSS after load. netfilter_win.rs: WebView2 WebResourceRequested (all source kinds) -> 403 or redirect data. Scriptlet resources: scripts/adblock-resources.mjs builds src-tauri/adblock/ubo-resources.json from uBO 1.77.4 (131 scriptlets, 49 redirects), bundled and refreshed daily from main; Brave resources downloaded. UI: BrowseView.svelte (back/forward/reload/home/address or search, Download now = top of queue, Add to queue/In the queue, Grab playlist -> Download tab list), Settings Browse section (on/off, list status, Update lists now), engine/page.ts classifier, 24 strings in 6 languages. Verified: 7 Rust unit tests (blocks ad request, redirect, scriptlets json-prune + trusted-replace-fetch-response injected, serialization, preprocessor) + ignored online test (166,620 rules, compiled 1.4 s debug, 322 KB start script); vitest page.test.ts; clippy -D warnings, svelte-check clean. Real app via CDP on Despacito: blocking on -> 0 adPlacements/playerAds/adSlots, 10 requests blocked, no ad; off -> adPlacements 1, adSlots 6, ad playing; Grab on a playlist video -> Download tab lists 10 entries. One test run ended without a crash log; an identical rerun stayed up. Left: see youtube-downloader-N10 (procedural/generic cosmetic filters), youtube-downloader-H1 (Google login check), Linux is youtube-downloader-N9.",
       "touches": [
         "ytd/src-tauri/**",
         "ytd/src/lib/ui/**",
         "ytd/src/lib/i18n/strings.ts"
       ],
-      "done": null
+      "done": "2026-12-11T14:31:16"
     },
     {
       "id": "youtube-downloader-N9",
@@ -266,6 +266,33 @@
       "touches": [
         "ytd/src-tauri/**"
       ],
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-N10",
+      "section": "rework",
+      "status": "todo",
+      "group": "",
+      "model": "opus",
+      "effort": "high",
+      "short": "ytd Browse: procedural cosmetic filters and generic class/id hiding of adblock-rust",
+      "details": "Continues youtube-downloader-N8. adblock.rs applies hostname hiding rules and the CSS-expressible procedural/action filters (ProceduralOrActionFilter::as_css), and all scriptlets. Not done: procedural operators (:has-text, :upward, :xpath, :matches-css, :remove(), :remove-attr()) need an in-page engine like Brave's cosmetic content script, and generic hiding rules need the page's classes and ids sent to Engine::hidden_class_id_selectors, which needs a channel from the remote page to the backend (no Tauri IPC for remote origins: e.g. WebView2 WebMessageReceived on Windows). YouTube's video ads are already handled by scriptlets and network rules; this mostly matters for other sites and YouTube's in-feed ads that only procedural rules catch.",
+      "depends_on": [
+        "youtube-downloader-N8"
+      ],
+      "touches": [
+        "ytd/src-tauri/src/adblock.rs",
+        "ytd/src-tauri/src/browse.rs"
+      ],
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-H1",
+      "section": "human",
+      "status": "todo",
+      "group": "",
+      "short": "Sign in to YouTube in ytd's Browse tab; say if Google accepts it and it stays after a restart",
+      "details": "Needs your Google account, so Claude cannot test it (N8). Google refuses sign-in in some embedded browsers; ytd's Browse tab is WebView2 (Edge). Steps: build or run ytd from main (npm run tauri dev in ytd/), open Browse, answer YouTube's cookie dialog, Sign in, then quit and start the app again: you should still be signed in. Write the result in this task's answer (works / Google says the browser is not secure / logged out after restart).",
       "done": null
     }
   ]

@@ -1,7 +1,7 @@
 {
   "identifier": "default",
-  "description": "main window",
-  "windows": ["main"],
+  "description": "the app's own page only (not the Browse tab's webview)",
+  "webviews": ["main"],
   "permissions": [
     "core:default",
     "core:window:allow-hide",

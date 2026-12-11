@@ -75,6 +75,7 @@ export const defaultSettings = (folder = ''): Settings => ({
   hotkey: 'CommandOrControl+Shift+Y',
   closeToTray: false,
   checkUpdates: true,
+  adblock: true,
   defaultPreset: 'video-best',
   globalExpert: {},
   globalExtra: ''

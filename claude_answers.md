@@ -1,3 +1,29 @@
+-------------------- 11.12.2026 14:25 start -----------------------------
+I haven't built anything yet. Your decision, an in-app Browse tab that uses Brave's ad-block engine, is now two tasks in `tasklist.json` (commit `ebd201f`, pushed).
+
+**Why not wrap Brave itself:** Brave can't be embedded in another app. Wrapping it would mean opening Brave as a separate window with its own profile and the ytd extension. What we can take from Brave is its ad-block engine, `adblock-rust`, an open Rust library.
+
+**Your question about updating Brave's engine:** mostly yes, and I overstated the problem at first.
+- Most YouTube ad fixes come as filter lists and small page scripts (uBlock's and Brave's lists), not as engine changes. ytd will download them at start and once a day, so those fixes arrive without a new ytd release.
+- Two things stay with us:
+  - **Our own code around the engine:** injecting the page scripts before YouTube's own scripts run, hiding ad elements, and hooking network requests. If YouTube starts needing a new kind of trick there, we change our code.
+  - **Engine updates:** a new engine version means bumping the library and shipping a ytd release. Brave updates itself.
+- The old app's blocker only blocked by web address. That misses YouTube video ads, because they come from the same servers as the videos. The page scripts are what actually stop them.
+- **Linux:** the Linux browser component can't check each request one by one. The engine can convert the lists into WebKit's own blocking rules, the way Brave works on iPhones, so blocking on Linux will be slightly weaker than on Windows but usable.
+
+**The tasks:**
+- **N8:** a Browse tab inside ytd, opening youtube.com.
+  - An action bar like the old app's: Download this video / Add to queue / Grab playlist.
+  - Ad blocking with Brave's engine, filter lists updated daily, and a setting to turn blocking on or off.
+  - Your YouTube login is kept between sessions.
+  - Opus / high effort, several days of work.
+- **N9:** Linux blocking through the converted rules. It depends on N8 and will be tested on the Ubuntu helper machine.
+
+Shall I start N8 now? Another option is to also give the ytd browser extension Download / Grab playlist buttons on YouTube pages, so your own Brave works with ytd too. That's about one more day. Should I add it?
+
+No background process, next task can be sent
+-------------------- 11.12.2026 14:25 end -------------------------------
+
 -------------------- 11.12.2026 13:24 start -----------------------------
 The new version is built, with its installer: `C:\Users\munte\Develop\youtube-downloader\ytd\src-tauri\target\release\bundle\nsis\ytd_0.2.0_x64-setup.exe` (110 MB, built 13:23, includes the language setting). It is **not signed** yet.
 
