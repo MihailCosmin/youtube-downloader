@@ -298,17 +298,17 @@
     {
       "id": "youtube-downloader-N11",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "opus",
       "effort": "medium",
       "short": "ytd Browse: a typed or linked address is checked as a third-party frame of the page before",
-      "details": "Found in youtube-downloader-N10 (11.12.2026). netfilter_win.rs checks every DOCUMENT request as a 'subdocument' with the current page as source, so a top-level navigation (address bar, link, browse_go open) is matched as a third party of the page before it: uBO's LAN rules ( on 127.0.0.1 / local addresses) answer 403 and WebView2 shows 'Access to 127.0.0.1 was denied, HTTP ERROR 403' (seen when opening http://127.0.0.1:<port>/ from YouTube, also via about:blank), and any -party/ rule can stop a page the user asked for. Fix: tell main-frame navigations apart (NavigationStarting/FrameNavigationStarting, or ICoreWebView2WebResourceRequestedEventArgs2 / the request's frame), check them as 'document' with the target itself as source, keep 'subdocument' for iframes; unit test in adblock.rs plus a check in the real app (open a LAN address and a normal site from YouTube). Linux content rules: check the same with load-type document there (N7).",
+      "details": "Found in youtube-downloader-N10 (11.12.2026). netfilter_win.rs checks every DOCUMENT request as a 'subdocument' with the current page as source, so a top-level navigation (address bar, link, browse_go open) is matched as a third party of the page before it: uBO's LAN rules ( on 127.0.0.1 / local addresses) answer 403 and WebView2 shows 'Access to 127.0.0.1 was denied, HTTP ERROR 403' (seen when opening http://127.0.0.1:<port>/ from YouTube, also via about:blank), and any -party/ rule can stop a page the user asked for. Fix: tell main-frame navigations apart (NavigationStarting/FrameNavigationStarting, or ICoreWebView2WebResourceRequestedEventArgs2 / the request's frame), check them as 'document' with the target itself as source, keep 'subdocument' for iframes; unit test in adblock.rs plus a check in the real app (open a LAN address and a normal site from YouTube). Linux content rules: check the same with load-type document there (N7). Done 11.12.2026: netfilter_win.rs records the main-frame target in NavigationStarting (MainFrame, fragment ignored, used once) and checks that document request as a first-party \"document\" with the target as source; other document requests stay \"subdocument\" of the current page. Tests: netfilter_win main_frame_documents_are_first_party, adblock a_page_the_user_opens_is_not_a_third_party_frame ($3p LAN rules allow 127.0.0.1/192.168.x/example.org as document, block them as YouTube iframes); clippy -D warnings clean. Real app on Windows (CDP, 167,598 rules): from YouTube, browse_go to http://127.0.0.1:18765/ and a link click to it both show the page, example.org opens, and a 127.0.0.1 iframe inside YouTube is still blocked (empty). Linux: no change needed, the content rules already end with ignore-previous-rules for resource-type document, so a top-level page is never blocked.",
       "touches": [
         "ytd/src-tauri/src/netfilter_win.rs",
         "ytd/src-tauri/src/adblock.rs"
       ],
-      "done": null
+      "done": "2026-12-11T19:50:08"
     }
   ]
 }

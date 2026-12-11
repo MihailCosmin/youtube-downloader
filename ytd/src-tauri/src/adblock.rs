@@ -834,6 +834,18 @@ mod tests {
     }
 
     #[test]
+    fn a_page_the_user_opens_is_not_a_third_party_frame() {
+        // uBO's LAN rules and a third-party rule; Windows checks the main frame as a document
+        // with itself as source (netfilter_win.rs MainFrame), iframes as subdocuments of the page
+        let e = engine("||127.0.0.1^$3p\n||192.168.*^$3p\n||example.org^$third-party\n");
+        let yt = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+        for url in ["http://127.0.0.1:8080/", "http://192.168.1.10/", "https://example.org/a"] {
+            assert_eq!(check(&e, url, url, "document", "GET"), Verdict::Allow, "{url} opened");
+            assert_eq!(check(&e, url, yt, "subdocument", "GET"), Verdict::Block, "{url} as an iframe of YouTube");
+        }
+    }
+
+    #[test]
     fn redirects_to_a_resource() {
         let e = engine("||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima.js\n");
         let v = check(&e, "https://imasdk.googleapis.com/js/sdkloader/ima3.js", "https://example.com/", "script", "GET");

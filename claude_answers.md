@@ -1,3 +1,29 @@
+-------------------- 11.12.2026 19:26 start -----------------------------
+I finished N10 (commit `a266544`, pushed to `main`), and it works in the real app on Windows. The Linux part has never been compiled: the ubuntu helper still lacks the GTK -dev packages, so I added that check to N7.
+
+**What changed**
+- **New page engine, `ytd/src-tauri/adblock/cosmetic.js`.** It runs first in every frame and applies the sites' hiding CSS one rule at a time, so one bad selector no longer drops the others.
+- **Procedural filters.** It runs uBO's procedural filters: `:has-text`, `:upward`, `:xpath`, `:matches-css`, `:matches-attr`, `:matches-path`, `:min-text-length`, plus the actions `:remove()`, `:remove-attr()`, `:remove-class()` and `:style()`. It re-applies them when the page changes.
+- **Generic class/id hiding.** The page sends the class names and ids it shows to the app, which answers with the matching generic rules from EasyList and uBO. Pages with a `$generichide` exception are told to stop sending.
+  - On Windows this goes through WebView2 web messages (`netfilter_win.rs`). Messages must be text: the app's own message handler runs first and fails on anything else, which stops WebView2 from calling ours.
+  - On Linux it goes through a WebKit message handler (`netfilter_linux.rs`, new dependency `javascriptcore-rs` 2). Tauri will also log each of these messages as an invalid call in the page's console; that is harmless.
+- **`:has-text` and `:upward` rules never worked before this.** The adblock-rust library only reads them with its `css-validation` feature on, which is now enabled. Without it they were kept as plain CSS, which the browser drops.
+- **Saved filter data rebuilds once.** The saved filter data now has a format number, so data saved by older builds is rebuilt once at start. That takes a few seconds, during which the Browse tab has no ad rules.
+
+**Tests**
+- **Rust unit tests:** 11 pass, 2 of them new, covering procedural filters reaching the page and the generic answers.
+- **Online test with the real lists:** 167,598 rules, built in 2.7 s in a debug build (1.4 s before `css-validation`).
+- **New jsdom test** (`tests/cosmetic.test.ts`): passes; all vitest tests pass (22/22). This adds `jsdom` and `@types/jsdom` as dev dependencies.
+- **Static checks:** `svelte-check` and `clippy -D warnings` are clean.
+- **Real app:** I drove it over the WebView2 debugging port with a test page. `#ad_unit`, `.sponsored-post` and 4 of 10 ad classes added a second later were hidden through the new channel, and normal content stayed. All the procedural operators worked, and YouTube loads with the engine.
+
+**Bug found while testing (new task N11):** opening `http://127.0.0.1:…` from the Browse tab shows "HTTP ERROR 403". When you navigate the whole tab, the app checks the new page as if it were a frame inside the page you came from. So uBO's rules that keep websites away from local addresses block it, and any third-party rule can block a page you asked for.
+
+Shall I do N11 now?
+
+No background process, next task can be sent
+-------------------- 11.12.2026 19:26 end -------------------------------
+
 -------------------- 11.12.2026 15:29 start -----------------------------
 The ad-blocking rules for ytd's Browse tab on Linux work in real WebKitGTK. The Linux part of the app code still hasn't been compiled or run, because the ubuntu machine is missing the GTK development packages.
 
