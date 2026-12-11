@@ -1,3 +1,17 @@
+-------------------- 11.12.2026 11:36 start -----------------------------
+The Linux build is still not done: I sent the `ubuntu` machine a rerun (Hisjdj9), which needs these packages installed there. If you haven't run this on `ubuntu` yet, run it now:
+
+```
+sudo apt install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf unzip ffmpeg xvfb
+```
+
+The first run (Hise6rt) found the type check clean but `npm test` at 10/12. I suspect the 2 failures come from the `yt-dlp` found on that machine's `PATH`, not from the app (unverified), so the rerun uses the bundled copy.
+
+N7 stays open until the reply arrives.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 11:36 end -------------------------------
+
 -------------------- 11.12.2026 11:32 start -----------------------------
 ytd is not yet built on Linux: I asked the `ubuntu` machine to do it (request Hise6rt), and it is queued behind that machine's forceCGM build.
 
