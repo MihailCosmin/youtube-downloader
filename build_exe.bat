@@ -1,4 +1,6 @@
 @echo off
+rem Builds the OLD PySide6 app (src/). The new app (ytd/) and its installer: build_installer.bat
+echo Building the old PySide6 app. For the new app and its installer run build_installer.bat.
 setlocal
 cd /d "%~dp0"
 

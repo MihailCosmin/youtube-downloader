@@ -6,6 +6,10 @@ Installation
 
 See <a href="https://github.com/MihailCosmin/youtube_downloader/releases">releases</a> for precompiled binaries.
 
+Build on Windows: `build_installer.bat` builds the new app (`ytd/`, Tauri) and its installer
+`ytd\src-tauri\target\release\bundle\nsis\ytd_<version>_x64-setup.exe`;
+`build_exe.bat` builds the old PySide6 app (`src/`) into `build\`.
+
 
 Dependencies
 ------------

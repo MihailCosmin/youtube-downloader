@@ -1,3 +1,23 @@
+-------------------- 11.12.2026 13:19 start -----------------------------
+The installer build for the new app (`ytd/`) is still running. I'll send the full answer, including the signing and legal questions, when it finishes.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 13:19 end -------------------------------
+
+-------------------- 11.12.2026 11:36 start -----------------------------
+The Linux build still can't run: the `ubuntu` machine is missing four packages. Please open a terminal on `ubuntu`, run this and type your password:
+
+```
+sudo apt install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+```
+
+Reply "done" when it finishes and I'll resend the build, start-up and update checks. If you'd rather I build in WSL on this PC, say so.
+
+The tests now pass 12/12 on x86_64 Linux; the 2 earlier failures came from the `PATH` on that machine. N7 stays open.
+
+No background process, next task can be sent
+-------------------- 11.12.2026 11:36 end -------------------------------
+
 -------------------- 11.12.2026 11:36 start -----------------------------
 The Linux build is still not done: I sent the `ubuntu` machine a rerun (Hisjdj9), which needs these packages installed there. If you haven't run this on `ubuntu` yet, run it now:
 
