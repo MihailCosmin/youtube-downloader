@@ -1,3 +1,24 @@
+-------------------- 11.12.2026 15:27 start -----------------------------
+N9 isn't verified on Linux yet: the code is written and pushed, but it hasn't been built or run there. I've sent the Linux check to the "ubuntu" helper (request Hj0ssmw) and I'm waiting for the reply before I finish the task.
+
+**What changed** (commits 1409c85 and 58130d5, pushed to main):
+- **Converting the lists:** `ytd/src-tauri/src/adblock.rs` now turns the network rules into WebKit content rules, using the same adblock-rust converter Brave uses for WebKit on iOS. On Linux this runs at each list update and writes `content-rules.json` to the app data folder.
+- **What is left out:** cosmetic rules and scriptlets aren't converted; they stay as scripts, as on Windows. Redirect rules are also left out, because blocking them outright breaks video players that need the stub; `$csp`, `$removeparam` and full regular expressions are dropped too.
+- **Size limit:** the rules are capped at 150,000, which I believe is WebKit's maximum but haven't checked. If the cap is hit, the exception rules are always kept.
+- **Loading them:** `ytd/src-tauri/src/netfilter_linux.rs` (new) compiles the rules once into WebKit's filter store and adds them to the Browse webview. On Linux the webview starts on a blank page and opens YouTube only after the rules are in place, so the first requests are already filtered. Later starts only load the compiled rules, and old compiled sets are deleted.
+- **Check script:** `ytd/scripts/webkit-content-rules-check.py` compiles the rules in real WebKitGTK and fetches a few ad and normal URLs with and without them. It works without the GTK development packages.
+
+**Verified on Windows:** the 8 adblock unit tests pass, including 2 new ones for the conversion and the cap. Clippy reports no warnings. The online test turned the real lists (167,519 filters) into 118,135 content rules (12 MB) in 2.1 s on a debug build.
+
+**Not verified yet:**
+- Whether WebKitGTK accepts all 118k rules and how long compiling takes. One rule it rejects would stop the whole set from loading.
+- The Linux code doesn't compile here. The app build on ubuntu also needed the GTK development packages (`libwebkit2gtk-4.1-dev` and the others from N7) at the last check. If they're still missing, the helper can only run the check script, not the app build.
+
+I'll mark the task done when the helper's results come back. I left the rules and their zip in `D:\ClaudeData\youtube-downloader\N9\` (about 14 MB) and will delete them then.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 15:27 end -------------------------------
+
 -------------------- 11.12.2026 15:16 start -----------------------------
 I built the Browse tab (N8): ads are blocked on YouTube in the real app. I tested it by driving the app automatically and switching blocking on and off on the same monetized video (Despacito):
 
