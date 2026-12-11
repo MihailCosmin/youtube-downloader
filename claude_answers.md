@@ -1,3 +1,42 @@
+-------------------- 11.12.2026 15:16 start -----------------------------
+I built the Browse tab (N8): ads are blocked on YouTube in the real app. I tested it by driving the app automatically and switching blocking on and off on the same monetized video (Despacito):
+
+| | Blocking on | Blocking off |
+|---|---|---|
+| Ad data in YouTube's player response | none | 1 ad placement, 6 ad slots |
+| Requests blocked | 10 | 0 |
+| Ad on screen | no | yes, playing |
+
+Grab playlist also works end to end: on a video inside a playlist it opened the Download tab with the list ("Neural Networks: Zero to Hero", 10 entries, "Download 10 selected"). The Rust unit tests, the new page tests, clippy and svelte-check all pass. A one-off test against the real lists loaded 166,620 rules. Committed and pushed as `050dfdc`; N8 has its Done note.
+
+**What you get:**
+- **Browse tab:** YouTube runs in a second browser view inside the app. It has back, forward, reload and home buttons, and an address box that also takes a YouTube search.
+- **Action bar:** it shows what the page holds, with three buttons:
+  - **Download now** puts the video at the top of the queue.
+  - **Add to queue** changes to "In the queue" once added.
+  - **Grab playlist** opens the playlist in the Download tab as a list you pick from, like a pasted one.
+- **Filter lists:** the same lists Brave uses by default (uBlock Origin's, EasyList, EasyPrivacy and two Brave lists). They download at start when older than a day, then once a day, and are kept in the app's data folder so a start needs no network.
+- **YouTube video ads:** these can't be blocked by web address, so uBlock Origin's small page scripts (the ones that strip ad data from the player) run on every page before YouTube's own code.
+- **Settings:** a new Browse section with blocking on/off, the list status, and "Update lists now".
+
+**Two problems I found and fixed while testing:**
+- On your 112 % display the browser view came out 11 % too small and in the wrong place. It now fits its box exactly.
+- On the very first start the lists weren't downloaded yet when the browser opened, so it ran without ad blocking. It now restarts itself once the lists arrive.
+
+**Things to know:**
+- YouTube shows its "Before you continue" cookie dialog the first time. I left it for you to answer, since the choice is stored in the app's browser profile.
+- uBlock Origin's page scripts are GPL-3.0. The app ships them in `ytd/src-tauri/adblock/ubo-resources.json` and fetches the newest copy from this repository's `main` each day. When uBlock Origin releases new scripts, run `npm run adblock-resources` and commit the file.
+- During one test run the app quit with no crash log or error event. An identical rerun stayed up, so I couldn't reproduce it; possibly the window was closed by hand.
+- I removed the scratch files from D:. The debug build is still at `ytd/src-tauri/target/debug/ytd.exe` and can be deleted.
+
+**Still open:**
+- **Linux:** blocking there is N9, which is already in the list.
+- **N10 (new):** some filter rules aren't applied yet: those that hide page elements by matching their text or other conditions, and generic hiding rules. YouTube's video ads don't need them; other sites and some YouTube in-feed ads would. Shall I do N10 now?
+- **H1 (new, needs your Google account):** Google refuses sign-in in some embedded browsers. Could you sign in to YouTube once in the Browse tab and tell me whether Google accepts it and you're still signed in after restarting the app?
+
+No background process, next task can be sent
+-------------------- 11.12.2026 15:16 end -------------------------------
+
 -------------------- 11.12.2026 14:25 start -----------------------------
 I haven't built anything yet. Your decision, an in-app Browse tab that uses Brave's ad-block engine, is now two tasks in `tasklist.json` (commit `ebd201f`, pushed).
 

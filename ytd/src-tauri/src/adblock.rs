@@ -1,7 +1,8 @@
 //! Ad blocking for the Browse tab with adblock-rust, the engine inside Brave.
 //!
-//! - Network: every request of the Browse webview is checked (`check`); Windows hooks it in
-//!   `netfilter_win.rs`, Linux needs content rules (youtube-downloader-N9).
+//! - Network: on Windows every request of the Browse webview is checked (`check`, hooked in
+//!   `netfilter_win.rs`); WebKitGTK cannot hand requests to the app, so on Linux the network rules
+//!   are converted to WebKit content rules (`content_rules`, loaded in `netfilter_linux.rs`).
 //! - Cosmetic filters and scriptlets: YouTube's video ads are not blockable by URL, so uBO's
 //!   scriptlets (json-prune, set-constant, ...) run in every frame before the page's scripts
 //!   (`init_scripts`); other sites get their hiding rules when a page has loaded (`page_script`).
@@ -15,8 +16,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use adblock::content_blocking::{CbRule, CbType};
 use adblock::cosmetic_filter_cache::{ProceduralOrActionFilter, UrlSpecificResources};
-use adblock::lists::{FilterSet, ParseOptions};
+use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
 use adblock::request::Request;
 use adblock::resources::{PermissionMask, Resource};
 use adblock::Engine;
@@ -35,6 +37,11 @@ const BUNDLED_UBO: &str = include_str!("../adblock/ubo-resources.json");
 const MAX_AGE: Duration = Duration::from_secs(24 * 3600);
 /// Bit 0 lets a list use uBO's `trusted-*` scriptlets; the app trusts all of its lists, as Brave does.
 const TRUSTED: PermissionMask = PermissionMask::from_bits(1);
+
+/// WebKit refuses a content rule list with more rules than this.
+const MAX_CONTENT_RULES: usize = 150_000;
+/// The WebKit content rules of the lists (Linux), in the adblock folder.
+const CONTENT_RULES: &str = "content-rules.json";
 
 /// Hosts whose scriptlets are part of the webview's start script, so that they run before
 /// the page's own scripts (the Browse tab is for YouTube).
@@ -197,6 +204,51 @@ pub fn build_engine(lists: &[(String, String)], resources: Vec<Resource>) -> (En
     (engine, rules)
 }
 
+/// The network rules of the lists as WebKit content rules (JSON), and how many there are.
+///
+/// adblock-rust's converter, as Brave uses it for WebKit on iOS. Rules WebKit cannot express
+/// are left out: `$redirect` (blocking them instead would break players that need the stub),
+/// `$csp`, `$removeparam`, full regular expressions. Cosmetic rules and scriptlets are not
+/// converted: they run as scripts on every OS (`init_scripts`, `page_script`).
+pub fn content_rules(lists: &[(String, String)]) -> Result<(Vec<u8>, usize), String> {
+    // the converter needs the rules' text: a debug set
+    let mut set = FilterSet::new(true);
+    let opts = ParseOptions { rule_types: RuleTypes::NetworkOnly, permissions: TRUSTED, ..ParseOptions::default() };
+    for (_, text) in lists {
+        set.add_filter_list(preprocess(text), opts);
+    }
+    // a rule the converter does not expect must not take the app down
+    let rules = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || set.into_content_blocking()))
+        .map_err(|_| "the content rule converter failed".to_string())?
+        .map_err(|_| "the content rule converter needs a debug filter set".to_string())?
+        .0;
+    let rules = cap_rules(rules, MAX_CONTENT_RULES);
+    let json = serde_json::to_vec(&rules).map_err(|e| e.to_string())?;
+    Ok((json, rules.len()))
+}
+
+/// At most `max` rules. The exceptions (`ignore-previous-rules`) come last and only undo the
+/// rules before them in the same list: they all stay, and the blocking rules are cut.
+fn cap_rules(rules: Vec<CbRule>, max: usize) -> Vec<CbRule> {
+    if rules.len() <= max {
+        return rules;
+    }
+    let (blocks, exceptions): (Vec<_>, Vec<_>) =
+        rules.into_iter().partition(|r| r.action.typ != CbType::IgnorePreviousRules);
+    let keep = max.saturating_sub(exceptions.len());
+    eprintln!("ad blocking: {} content rules left out (WebKit takes {max})", blocks.len() - keep.min(blocks.len()));
+    blocks.into_iter().take(keep).chain(exceptions).collect()
+}
+
+/// What `netfilter_linux.rs` loads: the content rules and the WebKit store they compile into.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub struct ContentFilter {
+    /// WebKit's name for the compiled rules: changes with every list update
+    pub id: String,
+    pub json: PathBuf,
+    pub store: PathBuf,
+}
+
 #[derive(Deserialize)]
 struct UboFile {
     #[serde(default)]
@@ -320,6 +372,9 @@ pub struct Status {
     pub failed: Vec<String>,
     /// where uBO's scriptlets come from ("uBlock Origin 1.77.4")
     pub resources: String,
+    /// WebKit content rules made from the network rules (Linux), 0 elsewhere
+    #[serde(default)]
+    pub content_rules: usize,
     #[serde(skip_deserializing)]
     pub ready: bool,
     #[serde(skip_deserializing)]
@@ -377,6 +432,22 @@ impl Adblock {
             return None;
         }
         self.engine.read().unwrap().as_ref().and_then(|e| page_script(e, url))
+    }
+
+    /// The WebKit content rules to add to a new webview (Linux), or None when blocking is off
+    /// or there are none yet.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn content_filter(&self) -> Option<ContentFilter> {
+        if !self.enabled() {
+            return None;
+        }
+        let s = self.status.lock().unwrap();
+        let json = self.path(CONTENT_RULES);
+        (s.ready && s.content_rules > 0 && json.exists()).then(|| ContentFilter {
+            id: format!("ytd-{}", s.updated),
+            json,
+            store: self.path("webkit"),
+        })
     }
 
     fn path(&self, name: &str) -> PathBuf {
@@ -507,17 +578,32 @@ async fn update(app: &AppHandle, ab: &Arc<Adblock>) -> Result<(), String> {
 
     let count = texts.len();
     let resources_json = serde_json::to_vec(&resources).map_err(|e| e.to_string())?;
-    let (engine, rules) = tauri::async_runtime::spawn_blocking(move || build_engine(&texts, resources))
-        .await
-        .map_err(|e| e.to_string())?;
+    let (engine, rules, content) = tauri::async_runtime::spawn_blocking(move || {
+        // WebKitGTK only blocks through content rules
+        let content = cfg!(target_os = "linux").then(|| content_rules(&texts));
+        let (engine, rules) = build_engine(&texts, resources);
+        (engine, rules, content)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     write_atomic(&ab.path("engine.dat"), &engine.serialize())?;
     write_atomic(&ab.path("resources.json"), &resources_json)?;
+    let mut content_count = 0;
+    match content {
+        Some(Ok((json, n))) => {
+            write_atomic(&ab.path(CONTENT_RULES), &json)?;
+            content_count = n;
+        }
+        Some(Err(e)) => eprintln!("ad blocking: {e}"),
+        None => {}
+    }
     let status = Status {
         updated: now(),
         rules,
         lists: count,
         failed,
         resources: source,
+        content_rules: content_count,
         ready: true,
         ..Status::default()
     };
@@ -555,12 +641,15 @@ pub fn start(app: &AppHandle) -> Result<(), String> {
     app.manage(ab.clone());
     let app = app.clone();
     std::thread::spawn(move || {
+        // an engine saved before the Linux content rules existed: make them now
+        let mut force = false;
         if ab.load() {
+            force = cfg!(target_os = "linux") && !ab.path(CONTENT_RULES).exists();
             crate::browse::rules_changed(&app);
             emit_status(&app, &ab.status());
         }
         loop {
-            if ab.stale() {
+            if std::mem::take(&mut force) || ab.stale() {
                 tauri::async_runtime::block_on(run_update(&app, &ab));
             }
             std::thread::sleep(Duration::from_secs(3600));
@@ -658,6 +747,52 @@ mod tests {
     }
 
     #[test]
+    fn converts_network_rules_to_webkit_content_rules() {
+        let list = "||doubleclick.net^\n\
+                    ||youtube.com/pagead/$xhr,image\n\
+                    @@||youtube.com/pagead/allowed$xhr\n\
+                    ||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima.js\n\
+                    !#if env_safari\n||safari-only.example^\n!#endif\n\
+                    youtube.com##ytd-ad-slot-renderer\n\
+                    youtube.com##+js(json-prune, adPlacements)\n";
+        let (json, n) = content_rules(&[("test".into(), list.into())]).unwrap();
+        let rules: Vec<serde_json::Value> = serde_json::from_slice(&json).unwrap();
+        assert_eq!(rules.len(), n);
+        let filters: Vec<(&str, &str)> = rules
+            .iter()
+            .map(|r| (r["action"]["type"].as_str().unwrap(), r["trigger"]["url-filter"].as_str().unwrap()))
+            .collect();
+        let pos = |kind: &str, part: &str| filters.iter().position(|(k, f)| *k == kind && f.contains(part));
+        let block = pos("block", "doubleclick").expect("doubleclick blocked");
+        let pagead = pos("block", "pagead").expect("pagead blocked");
+        let allowed = pos("ignore-previous-rules", "allowed").expect("exception kept");
+        assert!(allowed > block && allowed > pagead, "exceptions come after the rules they undo");
+        let types = rules[pagead]["trigger"]["resource-type"].as_array().unwrap();
+        assert!(types.iter().any(|t| t == "raw") && types.iter().any(|t| t == "image"), "{types:?}");
+        assert!(pos("block", "imasdk").is_none(), "redirect rules are left out");
+        assert!(pos("block", "safari-only").is_none(), "the lists are preprocessed");
+        assert!(!filters.iter().any(|(k, _)| *k == "css-display-none"), "cosmetic rules stay scripts");
+        // the top-level page itself is never blocked
+        let last = rules.last().unwrap();
+        assert_eq!(last["action"]["type"], "ignore-previous-rules");
+        assert_eq!(last["trigger"]["resource-type"][0], "document");
+    }
+
+    #[test]
+    fn capped_content_rules_keep_the_exceptions() {
+        let list = "||a.example^\n||b.example^\n||c.example^\n@@||c.example/ok^\n";
+        let mut set = FilterSet::new(true);
+        set.add_filter_list(list.into(), ParseOptions::default());
+        let rules = set.into_content_blocking().unwrap().0;
+        let all = rules.len();
+        let capped = cap_rules(rules, all - 1);
+        assert_eq!(capped.len(), all - 1);
+        let exceptions = capped.iter().filter(|r| r.action.typ == CbType::IgnorePreviousRules).count();
+        assert_eq!(exceptions, 2, "the @@ rule and the top-level document rule");
+        assert_eq!(capped.last().unwrap().action.typ, CbType::IgnorePreviousRules);
+    }
+
+    #[test]
     fn year_is_plausible() {
         assert!((2026..2100).contains(&current_year()));
     }
@@ -689,5 +824,15 @@ mod tests {
         let s = init_scripts(&e).join("\n");
         assert!(s.contains("function jsonPrune") || s.contains("function jsonEdit"), "YouTube scriptlets");
         eprintln!("start script: {} KB", s.len() / 1024);
+        // Linux: the same lists as WebKit content rules; YTD_CONTENT_RULES=<file> keeps them
+        let started = std::time::Instant::now();
+        let (json, n) = content_rules(&rt).unwrap();
+        eprintln!("{n} content rules ({} KB) converted in {:?}", json.len() / 1024, started.elapsed());
+        assert!(n > 10_000 && n <= MAX_CONTENT_RULES, "{n} content rules");
+        let text = String::from_utf8(json).unwrap();
+        assert!(text.contains("doubleclick"), "doubleclick is blocked");
+        if let Ok(path) = std::env::var("YTD_CONTENT_RULES") {
+            std::fs::write(path, text).unwrap();
+        }
     }
 }

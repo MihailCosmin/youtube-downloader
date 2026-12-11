@@ -1,5 +1,6 @@
 //! The Browse tab: a second webview inside the main window, laid over the area the page
-//! leaves for it, with the ad-block engine's scripts and (Windows) request filter.
+//! leaves for it, with the ad-block engine's scripts and its request filter (Windows) or
+//! content rules (Linux).
 //!
 //! Its start scripts are fixed when it is made: when the rules change it is made again, at
 //! once if it is hidden or was made without rules (the first start, before the lists are
@@ -67,6 +68,9 @@ fn make(app: &AppHandle, url: Url) -> Result<Webview, String> {
     let label = format!("browse-{}", state.serial.fetch_add(1, Ordering::SeqCst));
     let opener = app.clone();
     let loads = adblock.clone();
+    // Linux: the content rules are added first (netfilter_linux), then the page opens
+    #[cfg(target_os = "linux")]
+    let (url, first) = (Url::parse("about:blank").unwrap(), url);
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
         .on_document_title_changed(|wv, title| {
             *wv.app_handle().state::<Browse>().title.lock().unwrap() = title;
@@ -99,6 +103,8 @@ fn make(app: &AppHandle, url: Url) -> Result<Webview, String> {
         .map_err(|e| e.to_string())?;
     #[cfg(windows)]
     crate::netfilter_win::attach(&wv, adblock);
+    #[cfg(target_os = "linux")]
+    crate::netfilter_linux::attach(&wv, adblock, first);
     *state.label.lock().unwrap() = label;
     Ok(wv)
 }
@@ -108,7 +114,8 @@ fn remake(app: &AppHandle) -> Result<(), String> {
     let state = app.state::<Browse>();
     let _making = state.making.lock().unwrap();
     let Some(old) = webview(app) else { return Ok(()) };
-    let url = old.url().unwrap_or_else(|_| Url::parse(HOME).unwrap());
+    // about:blank: a Linux webview still waiting for its content rules
+    let url = old.url().ok().filter(|u| u.scheme() != "about").unwrap_or_else(|| Url::parse(HOME).unwrap());
     let _ = old.close();
     let wv = make(app, url)?;
     if !state.visible.load(Ordering::SeqCst) {

@@ -2,6 +2,8 @@ mod adblock;
 mod browse;
 mod engine;
 mod files;
+#[cfg(target_os = "linux")]
+mod netfilter_linux;
 #[cfg(windows)]
 mod netfilter_win;
 
