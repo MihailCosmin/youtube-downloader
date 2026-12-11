@@ -1,3 +1,53 @@
+-------------------- 11.12.2026 20:51 start -----------------------------
+Noted. When the build finishes, the helper request will include a visual check of the app on Ubuntu with the AutoMonkey MCP. The helper will click through the app's tabs, Settings and dialogs, and the Browse tab with YouTube and the ad test page, and send back screenshots of clipped text, layout problems and errors.
+
+Progress: all three build systems (22.04, 24.04, 26.04) passed the readiness check. The Windows installer is being built now; the three Linux builds come after it. The full run should take another 25 minutes or so.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 20:51 end -------------------------------
+
+-------------------- 11.12.2026 20:50 start -----------------------------
+Yes, it's set up correctly: `visudo -c` reports `/etc/sudoers.d/claude-helper: parsed OK`, and the file was created as user `cosmin`.
+
+It only helps if the helper's terminal runs as `cosmin` on that machine. To confirm, run `sudo -n apt-get --version | head -1` there, preferably in a new terminal. It should print the apt version without asking for a password. When I send the next test, I'll ask the helper to run this check first.
+
+The three-Ubuntu Linux build (22.04, 24.04, 26.04) is still running. When it finishes, I'll send the packages to the ubuntu helper to install and test.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 20:50 end -------------------------------
+
+-------------------- 11.12.2026 20:49 start -----------------------------
+The Linux packages are now building for Ubuntu 22.04, 24.04 and 26.04, so nothing is ready to test yet. Building in two fresh build systems takes about 25–30 minutes. When it finishes, I'll send the packages to the ubuntu helper to test.
+
+**Your sudo question:** on the ubuntu machine, log in as the user the helper runs as, and paste this into a terminal. It asks for your password once:
+```
+echo "$USER ALL=(root) NOPASSWD: /usr/bin/apt-get, /usr/bin/apt, /usr/bin/dpkg" | sudo tee /etc/sudoers.d/claude-helper >/dev/null && sudo chmod 440 /etc/sudoers.d/claude-helper && sudo visudo -c
+```
+After that, that user can run `sudo apt-get`, `apt` and `dpkg` without a password; everything else still asks for it. In practice this is close to full root access, because apt can run install scripts. Remove it with `sudo rm /etc/sudoers.d/claude-helper`.
+
+**What the release now builds:**
+
+| Package | Built on | Runs on |
+|---|---|---|
+| `ytd_0.2.0_ubuntu22.04_amd64.deb` | Ubuntu 22.04 | 22.04 and newer |
+| `ytd_0.2.0_ubuntu24.04_amd64.deb` | Ubuntu 24.04 | 24.04 and newer |
+| `ytd_0.2.0_ubuntu26.04_amd64.deb` | Ubuntu 26.04 | 26.04 |
+| `ytd-0.2.0-1.x86_64.rpm` and `ytd_0.2.0_amd64.AppImage` | Ubuntu 22.04 | most Linux versions |
+
+The in-app updater (`latest.json`) is set to the 22.04 builds, since they run on all newer systems.
+
+**Done so far:**
+- **Build machines:** Ubuntu 22.04 and 24.04 are installed in WSL on D: (`D:\WSL\Ubuntu-22.04`, `D:\WSL\Ubuntu-24.04`), each with a `builder` user, the build packages, Rust and Node 22. Both say "ready". The existing `Ubuntu` (26.04) is the third.
+- **Scripts:** `release.mjs` builds in those three by default; the order can be changed with `--wsl <name> --wsl <name> ...`. `build-linux.sh` adds the Ubuntu release to each .deb name. The README describes the setup. Commit is pushed.
+- **First full dry run passed** (still a single Linux build, on 26.04). It built the Windows installer `ytd_0.2.0_x64-setup.exe`, plus the Linux .deb, .rpm and AppImage, and wrote `latest.json` with all four update entries. Nothing was published.
+
+Still open:
+- **Updater check on Linux:** it needs a published release, and whether to publish `ytd-v0.2.0` is still your decision.
+- **Installing the .deb on the ubuntu machine:** it needs the sudo setup above.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 20:49 end -------------------------------
+
 -------------------- 11.12.2026 20:38 start -----------------------------
 The helper's test showed the Ubuntu 26.04 build doesn't run on Ubuntu 24.04, so I've set up a Ubuntu 22.04 build. Linux packages will now be built on 22.04 (glibc 2.35), so they also run on 24.04 and newer. N7 is not finished yet.
 
