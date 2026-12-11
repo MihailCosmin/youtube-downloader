@@ -224,16 +224,16 @@
     {
       "id": "youtube-downloader-N7",
       "section": "validation",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "sonnet",
       "effort": "medium",
       "short": "ytd: build and start the app on Linux (.deb, AppImage)",
-      "details": "Continues N3. Asked through wb helper (requests Hh8q27v and Hh8w8wr). Raspberry Pi arm64 on 10.12.2026: npm ci, binaries, 8/8 tests and svelte-check pass; tauri build not run there (no sudo for the GTK -dev packages). Waiting for the x86_64 machine 'ubuntu'. Since N5 (0.2.0): also check that the app finds an update on Linux, and ship the AppImage and .deb with: npm run release -- --add <file> on the Windows machine that holds the signing key. 11.12.2026: build, start, bundled-tool and updater checks of commit cf36eba asked from the ubuntu helper (request Hise6rt); waiting for its reply. Reply Hise6rt: npm test 10/12, check clean, tauri build blocked on missing GTK dev packages; the user installs them on ubuntu. Rerun asked: Hisjdj9. Reply Hisjdj9: npm test 12/12 on x86_64 Linux with PATH=src-tauri/binaries; tauri build still not run, libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf missing on ubuntu. Waiting for the user to run sudo apt install there; then resend steps 1-4 of Hise6rt. Also for N9 (11.12.2026): once the -dev packages are in, run in ytd/src-tauri cargo clippy --all-targets -- -D warnings and cargo test --lib adblock on Linux (netfilter_linux.rs was never compiled), start the app, open Browse on a YouTube video: no ad, stderr has no \"ad blocking:\" error, <app data>/adblock/webkit holds the compiled ytd-* rules, a second start loads them without compiling. Also for N10 (11.12.2026): the Linux build must compile netfilter_linux.rs listen() (ytdCosmetic script message handler, crate javascriptcore-rs 2); in the running app open a page with EasyList ad ids (e.g. a div id=ad_unit) and check it is hidden, and that the page console shows only Tauri invalid-IPC lines for these messages. 11.12.2026 (Windows session): Linux build now in WSL on this PC (release.mjs + scripts/build-linux.sh): netfilter_linux.rs compiles, clippy -D warnings clean and 11/11 lib tests on Linux (only fix: Windows-only adblock check allowed as dead code there). Built on 26.04 the packages need glibc 2.42 and do not start on Ubuntu 24.04 (helper Hjbowfk), so one .deb per Ubuntu release (WSL distros Ubuntu-22.04, Ubuntu-24.04, Ubuntu = 26.04 on D:\\WSL) and the rpm/AppImage from 22.04; dry run of commit e09b587 built all 5 Linux packages and the Windows installer. Retest with install, Browse ad blocking, cosmetic filters, download and an AutoMonkey visual check asked from the ubuntu helper (request Hjdbtfc).",
+      "details": "Continues N3. Asked through wb helper (requests Hh8q27v and Hh8w8wr). Raspberry Pi arm64 on 10.12.2026: npm ci, binaries, 8/8 tests and svelte-check pass; tauri build not run there (no sudo for the GTK -dev packages). Waiting for the x86_64 machine 'ubuntu'. Since N5 (0.2.0): also check that the app finds an update on Linux, and ship the AppImage and .deb with: npm run release -- --add <file> on the Windows machine that holds the signing key. 11.12.2026: build, start, bundled-tool and updater checks of commit cf36eba asked from the ubuntu helper (request Hise6rt); waiting for its reply. Reply Hise6rt: npm test 10/12, check clean, tauri build blocked on missing GTK dev packages; the user installs them on ubuntu. Rerun asked: Hisjdj9. Reply Hisjdj9: npm test 12/12 on x86_64 Linux with PATH=src-tauri/binaries; tauri build still not run, libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf missing on ubuntu. Waiting for the user to run sudo apt install there; then resend steps 1-4 of Hise6rt. Also for N9 (11.12.2026): once the -dev packages are in, run in ytd/src-tauri cargo clippy --all-targets -- -D warnings and cargo test --lib adblock on Linux (netfilter_linux.rs was never compiled), start the app, open Browse on a YouTube video: no ad, stderr has no \"ad blocking:\" error, <app data>/adblock/webkit holds the compiled ytd-* rules, a second start loads them without compiling. Also for N10 (11.12.2026): the Linux build must compile netfilter_linux.rs listen() (ytdCosmetic script message handler, crate javascriptcore-rs 2); in the running app open a page with EasyList ad ids (e.g. a div id=ad_unit) and check it is hidden, and that the page console shows only Tauri invalid-IPC lines for these messages. 11.12.2026 (Windows session): Linux build now in WSL on this PC (release.mjs + scripts/build-linux.sh): netfilter_linux.rs compiles, clippy -D warnings clean and 11/11 lib tests on Linux (only fix: Windows-only adblock check allowed as dead code there). Built on 26.04 the packages need glibc 2.42 and do not start on Ubuntu 24.04 (helper Hjbowfk), so one .deb per Ubuntu release (WSL distros Ubuntu-22.04, Ubuntu-24.04, Ubuntu = 26.04 on D:\\WSL) and the rpm/AppImage from 22.04; dry run of commit e09b587 built all 5 Linux packages and the Windows installer. Retest with install, Browse ad blocking, cosmetic filters, download and an AutoMonkey visual check asked from the ubuntu helper (request Hjdbtfc). Done 12.12.2026: Linux build, packages and test finished. Builds in WSL on this PC (npm run release; scripts/build-linux.sh): one .deb per Ubuntu release (22.04, 24.04, 26.04), rpm and AppImage from 22.04, latest.json for the updater; netfilter_linux.rs compiles, clippy -D warnings clean, 11/11 lib tests on Linux. Helper Hjdbtfc on Ubuntu 24.04: sudo apt install of the 24.04 .deb OK, bundled yt-dlp 2026.12.06 / deno 2.9.9 / ffmpeg 8.0.1 run, app starts, AutoMonkey visual sweep of Download, Browse, Queue, History, Subscriptions, Presets, Expert, Settings OK, YouTube video plays with no ad, compiled WebKit rules in adblock/webkit and loaded again on restart without compiling, no ad blocking: errors, download of jNQXAC9IVRw OK (19 s), 22.04 .deb and AppImage start. Its cosmetic test used 127.0.0.1, where uBO lists switch generic hiding off ($generichide); in WSL with a normal host name #ad_unit is hidden through the ytdCosmetic message handler (.adsbygoogle has no generic hiding rule in the lists). Fixed: the app hung at Starting... where the system names no Downloads folder (WSL, minimal installs): files.rs default_folder falls back to ~/Downloads and app.ts starts without a folder. Not done: the updater check on Linux needs a published release (not published, the user decides). Found: youtube-downloader-N12 (Expert tab slow on Linux), N13 (AppImage scrollbar strip), N14 (one double free line in stderr).",
       "depends_on": [
         "youtube-downloader-N3"
       ],
-      "done": null
+      "done": "2026-12-12T00:28:13"
     },
     {
       "id": "youtube-downloader-N8",
@@ -309,6 +309,43 @@
         "ytd/src-tauri/src/adblock.rs"
       ],
       "done": "2026-12-11T19:50:08"
+    },
+    {
+      "id": "youtube-downloader-N12",
+      "section": "rework",
+      "status": "todo",
+      "group": "",
+      "model": "sonnet",
+      "effort": "medium",
+      "short": "ytd Linux: Expert tab waits ~60 s on 'Reading the options of yt-dlp'",
+      "details": "Found in youtube-downloader-N7 (helper Hjdbtfc, Ubuntu 24.04, .deb): the Expert tab shows 'Reading the options of yt-dlp...' for about 60 s. Probably the bundled PyInstaller one-file yt-dlp_linux unpacking itself on every run (yt-dlp --help). Measure time yt-dlp_linux --help on Linux and yt-dlp.exe --help on Windows; fix by caching the parsed options, reading them once in the background at start, or shipping the zipapp yt-dlp where python3 exists. Check that downloads are not slowed the same way.",
+      "touches": [
+        "ytd/src/lib/ui/ExpertView.svelte",
+        "ytd/src/lib/engine/*"
+      ],
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-N13",
+      "section": "rework",
+      "status": "todo",
+      "group": "",
+      "model": "sonnet",
+      "effort": "low",
+      "short": "ytd Linux: white scrollbar strip in the Browse tab when started from the AppImage",
+      "details": "Found in youtube-downloader-N7 (helper Hjdbtfc, Ubuntu 24.04): the AppImage shows a white scrollbar strip at the edge of the Browse webview; the .deb does not. Probably the AppImage's bundled GTK theme (linuxdeploy-plugin-gtk). Reproduce with the AppImage, then try GTK_THEME / bundling Adwaita dark, or WebKit overlay scrollbars.",
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-N14",
+      "section": "validation",
+      "status": "todo",
+      "group": "",
+      "model": "opus",
+      "effort": "medium",
+      "short": "ytd Linux: 'double free or corruption (out)' seen once in the app's stderr",
+      "details": "Found in youtube-downloader-N7 (12.12.2026, WSL Ubuntu 22.04 build with debug prints): one 'double free or corruption (out)' line in the stderr of ytd, right after the first generic-hiding answer on YouTube (eval of __ytdCosmetic.generic(false)); the app kept running and it did not come back in the next run. Likely a WebKitWebProcess (its stderr is shared). Run the Linux build under valgrind or with MALLOC_CHECK_=3 several times through Browse on YouTube; check netfilter_linux.rs refcounts (Job drop: g_object_unref of store and view, g_bytes_unref) and the eval from the script message handler.",
+      "done": null
     }
   ]
 }

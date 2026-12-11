@@ -27,7 +27,8 @@ export class App {
 
   async init() {
     const b = backend();
-    const folder = await b.defaultFolder();
+    // without a folder the app must still start: the user picks one in Settings
+    const folder = await b.defaultFolder().catch(() => '');
     const read = async <T>(name: string, fallback: T): Promise<T> => {
       try { const t = await b.readState(name); return t ? JSON.parse(t) : fallback; } catch { return fallback; }
     };

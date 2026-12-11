@@ -31,9 +31,14 @@ pub fn state_write(app: AppHandle, name: String, content: String) -> Result<(), 
     std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
 }
 
+/// The system's Downloads folder, or ~/Downloads where the system names none (Linux without
+/// xdg-user-dirs, WSL): the app does not start without a folder.
 #[tauri::command]
 pub fn default_folder(app: AppHandle) -> Result<String, String> {
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let dir = match app.path().download_dir() {
+        Ok(dir) => dir,
+        Err(e) => app.path().home_dir().map_err(|_| e.to_string())?.join("Downloads"),
+    };
     Ok(dir.display().to_string())
 }
 

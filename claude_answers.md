@@ -1,3 +1,53 @@
+-------------------- 11.12.2026 21:20 start -----------------------------
+The 24.04 package installs and starts on the ubuntu machine, but most of the test hasn't run yet. The helper stopped after step 2 to ask for an OK. I've told it to go on with everything that's left without asking again.
+
+What passed on Ubuntu 24.04 (request `Hjdbtfc`):
+- `sudo apt-get` works without a password, so your sudoers line works.
+- `ytd_0.2.0_ubuntu24.04_amd64.deb` installs with apt.
+- The bundled tools run: yt-dlp 2026.12.06, deno 2.9.9 and ffmpeg 8.0.1.
+- The app starts with no glibc error, so the per-release build fixed the earlier failure. Its screenshot shows the Download screen drawn correctly: the sidebar with all 8 entries, the preset, the quality, container, codec and FPS menus, and the option checkboxes. Nothing is clipped.
+
+Still to come from the helper:
+- The visual check of every screen with AutoMonkey.
+- Browse on YouTube: no ads, and the compiled ad-block rules are there.
+- The test page's ad boxes are hidden.
+- One video download.
+- A restart, to check the ad-block rules load without compiling again.
+- One start each of the 22.04 .deb and the AppImage.
+
+I'll fix whatever it finds and then finish N7.
+
+Your decision is still open: shall I publish the GitHub release `ytd-v0.2.0` once this test passes? The updater check on Linux needs it.
+
+No background process, next task can be sent
+-------------------- 11.12.2026 21:20 end -------------------------------
+
+-------------------- 11.12.2026 21:18 start -----------------------------
+All the Linux and Windows packages built in a full dry run (commit `e09b587`, nothing published). They are now with the ubuntu helper for a retest that includes the AutoMonkey visual check (request `Hjdbtfc`). N7 stays open until its reply.
+
+**Built, in `ytd\src-tauri\target\release\bundle\`:**
+- `nsis\ytd_0.2.0_x64-setup.exe` (Windows)
+- `linux\0\`: `ytd_0.2.0_ubuntu22.04_amd64.deb`, `ytd-0.2.0-1.x86_64.rpm`, `ytd_0.2.0_amd64.AppImage` (all built on 22.04)
+- `linux\1\ytd_0.2.0_ubuntu24.04_amd64.deb`
+- `linux\2\ytd_0.2.0_ubuntu26.04_amd64.deb`
+- `latest.json` with update entries for Windows, AppImage, deb and rpm. The Linux entries point at the 22.04 builds.
+
+**Sent to the helper:** the 24.04 and 22.04 .debs and the AppImage, through the scratchpad. I removed the old 26.04-built files from the scratchpad. The helper is asked to:
+1. Confirm `sudo -n apt-get` works without a password.
+2. Install the 24.04 .deb and check the bundled yt-dlp, deno and ffmpeg.
+3. Run the visual check with AutoMonkey: every screen, dialog and window size, with screenshots of anything wrong.
+4. Check that YouTube in Browse shows no ads, that the compiled ad-block rules are there, and that the test page's ad boxes are hidden.
+5. Download one short video.
+6. Restart the app and check the rules load without compiling again.
+7. Start the 22.04 .deb and the AppImage once each.
+
+The N7 progress note is pushed (commit `177eb83`).
+
+When the reply arrives I'll fix what it finds and finish N7. The updater check still needs a published release: shall I publish `ytd-v0.2.0` once the Ubuntu test passes?
+
+No background process, next task can be sent
+-------------------- 11.12.2026 21:18 end -------------------------------
+
 -------------------- 11.12.2026 20:51 start -----------------------------
 Noted. When the build finishes, the helper request will include a visual check of the app on Ubuntu with the AutoMonkey MCP. The helper will click through the app's tabs, Settings and dialogs, and the Browse tab with YouTube and the ad test page, and send back screenshots of clipped text, layout problems and errors.
 
