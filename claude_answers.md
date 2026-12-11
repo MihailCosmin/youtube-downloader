@@ -1,3 +1,55 @@
+-------------------- 11.12.2026 10:55 start -----------------------------
+The release script is fixed and the dry run is running again (about 7 minutes at most).
+
+Background process running, do not send next task
+-------------------- 11.12.2026 10:55 end -------------------------------
+
+-------------------- 11.12.2026 10:43 start -----------------------------
+The real 0.2.0 installer is building through the release script as a dry run (about 7 minutes). After that I'll install it, commit, push, and ask you about publishing the first release.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 10:43 end -------------------------------
+
+-------------------- 11.12.2026 10:29 start -----------------------------
+The first update test never reached my server because port 8765 was taken, so I'm rebuilding the 0.2.0 test build on port 8917 (about 7 minutes). Then I'll run the update to 0.2.1, restore the real GitHub endpoint, commit and push.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 10:29 end -------------------------------
+
+-------------------- 11.12.2026 10:01 start -----------------------------
+Both signed test installers (0.2.0 and 0.2.1) are building in the background. When they finish I'll install 0.2.0, update it to 0.2.1 from a local server, then commit and push. The app code and release script are written; `svelte-check` is clean and 9/9 tests pass.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 10:01 end -------------------------------
+
+-------------------- 11.12.2026 09:39 start -----------------------------
+All the features in N4 work on Windows. One bug turned up and is fixed: subscriptions to feeds without entry ids (RSS, podcasts) never downloaded new items. I rebuilt and reinstalled the app, and 9/9 tests and `svelte-check` pass.
+
+| Checked | Result |
+|---|---|
+| `ytd <url> -p audio-mp3-320` into the running app | works |
+| `ytdl://` link, app running or closed | works |
+| Copied-link banner, hotkey, drag-and-drop | work |
+| Close to tray on / off | hides / quits |
+| Tray: left click, Show, Download from clipboard, Quit | work |
+| Subscription: "Check now" and the check at start | work after the fix |
+| Config import and export | round-trips |
+| Pause and resume of a 91 MB download | resumes, file byte-identical |
+| Extension in Edge: right-click link, "Download audio (MP3)" | works, after Edge's "Open ytd" prompt |
+
+The extension was not checked in Firefox.
+
+**Side effects on your PC while you were using it**
+- **Screenshots:** two captured all your monitors, including pages you had open. I have deleted the files.
+- **Clipboard:** it held an image when I started, and my tests overwrote it. I did not restore it, because you had copied something else since.
+- **Edge:** my throwaway profile signed into your Microsoft account and started syncing. I closed it, restarted with sync off and deleted the profile afterwards.
+- **App:** `ytd` stays installed with the fix; its test settings and downloads are deleted.
+
+N4 is marked done, and the work is committed and pushed (`ff6ec17`, plus the pending `claude_answers.md` log in `f1db6a7`).
+
+No background process, next task can be sent
+-------------------- 11.12.2026 09:39 end -------------------------------
+
 -------------------- 11.12.2026 09:31 start -----------------------------
 The installer rebuild is still running after 10 minutes; when it finishes I'll reinstall, check the feed fix and the start-up subscription check, clean up and commit.
 
