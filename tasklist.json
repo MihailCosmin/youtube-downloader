@@ -234,6 +234,39 @@
         "youtube-downloader-N3"
       ],
       "done": null
+    },
+    {
+      "id": "youtube-downloader-N8",
+      "section": "main",
+      "status": "todo",
+      "group": "",
+      "model": "opus",
+      "effort": "high",
+      "short": "ytd: Browse tab with Brave's ad-block engine (adblock-rust), Download / Grab playlist bar",
+      "details": "User decision 11.12.2026: in-app browser tab inside ytd, not a wrapped Brave. A second Tauri webview (Browse tab) opens youtube.com; an action bar like the old app's (src/widgets/downloads/action_bar.py) shows the current page: Download this video / Add to queue / Grab playlist (selectable list as for a pasted playlist). Ad blocking with adblock-rust (crate adblock, the engine inside Brave, MPL-2.0) in the Rust backend: network blocking through WebView2 WebResourceRequested on Windows; cosmetic filters and uBlock/Brave scriptlets (json-prune etc.) injected as initialization scripts in all frames before page scripts run, since YouTube video ads are not blockable by URL alone. Filter lists (EasyList, EasyPrivacy, uBlock filters + quick fixes, Brave lists) and the scriptlet resources downloaded at start and once a day, engine serialized to the app data folder; settings: blocking on/off, list update now. Login to YouTube kept in the webview profile. Tests: engine blocks a known ad request and injects the scriptlets (unit), visual check on a real YouTube video and playlist. Linux network blocking is youtube-downloader-N9.",
+      "touches": [
+        "ytd/src-tauri/**",
+        "ytd/src/lib/ui/**",
+        "ytd/src/lib/i18n/strings.ts"
+      ],
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-N9",
+      "section": "main",
+      "status": "todo",
+      "group": "",
+      "model": "opus",
+      "effort": "high",
+      "short": "ytd: Linux Browse tab blocking: adblock-rust lists converted to WebKitGTK content rules",
+      "details": "Continues youtube-downloader-N8 on Linux. WebKitGTK cannot intercept each request, so convert the filter lists with adblock-rust's content-blocking converter (as Brave iOS does with WebKit) and load them through WebKitUserContentFilterStore; scriptlets and cosmetic filters work as on Windows. Build and test through wb helper --os linux.",
+      "depends_on": [
+        "youtube-downloader-N8"
+      ],
+      "touches": [
+        "ytd/src-tauri/**"
+      ],
+      "done": null
     }
   ]
 }

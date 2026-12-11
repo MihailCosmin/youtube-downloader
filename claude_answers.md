@@ -1,3 +1,28 @@
+-------------------- 11.12.2026 13:24 start -----------------------------
+The new version is built, with its installer: `C:\Users\munte\Develop\youtube-downloader\ytd\src-tauri\target\release\bundle\nsis\ytd_0.2.0_x64-setup.exe` (110 MB, built 13:23, includes the language setting). It is **not signed** yet.
+
+**Why you got the old version:** `build_exe.bat` only builds the old PySide6 app in `src/`. The new app is the Tauri project in `ytd/`, and no `.bat` built it. I added `build_installer.bat` in the repository root, which builds the new app and its installer. It finds Rust in `D:\ClaudeData\rust`, because Rust is not on your PATH. `build_exe.bat` now prints that it builds the old app, and the README names both scripts. The first build took about 10 minutes. Pushed as `f8a7d2c`.
+
+**Signing with the company certificate:** it can be done. Tauri can sign the installer with the certificate's thumbprint, or through a sign command for a USB token or cloud signing service. There is no code-signing certificate in this PC's Windows certificate store, so I need to know where yours is: a USB token, a `.pfx` file, or a cloud service such as Azure Trusted Signing or SSL.com eSigner. This is separate from the update signature the app already uses (`~/.tauri/ytd.key`).
+
+**Could you have legal problems?** Yes, there is a real risk if you publish it. This isn't legal advice.
+- **The German case:** in November 2024 the Higher Regional Court of Hamburg ruled that hosting youtube-dl is illegal, and the ruling is final. The court said YouTube's "rolling cipher" is an effective technical protection, and youtube-dl gets around it. That rule comes from the EU copyright directive, so the same argument can be made in Romania under Law 8/1996. Our installer ships yt-dlp plus deno precisely to solve YouTube's challenge (task N1).
+- **Your company would be the publisher:** signing puts its name on the installer as the publisher and distributor. The music industry (IFPI, BVMI) goes after distributors, not only after users. YouTube's terms also forbid downloading without permission.
+- **Certificate risk:** many antivirus products classify YouTube downloaders as potentially unwanted programs. The certificate authority can then revoke the certificate, which would hurt every other product your company signs with it.
+- **Using it yourself is low risk:** installing it on your own PCs carries little risk, and it doesn't need a signature (Windows SmartScreen only shows a "More info → Run anyway" warning).
+
+My recommendation: don't sign it with the company certificate if it will be published or given to others. Use it unsigned yourself, or ask a lawyer first if the company wants to distribute it.
+
+Do you want me to set up signing anyway? If so, tell me where the certificate is (token, `.pfx` or cloud service) and whether it's only for your own use or for publishing.
+
+Sources:
+- [Court Rejects Appeal of Youtube-dl Hosting Provider 'Uberspace' (TorrentFreak)](https://torrentfreak.com/court-rejects-appeal-of-youtube-dl-hosting-provider-uberspace-241127/)
+- [OLG Hamburg: Uberspace liable for hosting Youtube-DL (heise)](https://heise.de/-10179284)
+- [Hamburg Higher Regional Court: Users of YouTube DL act in "bad faith" (heise)](https://heise.de/-10181247)
+
+No background process, next task can be sent
+-------------------- 11.12.2026 13:24 end -------------------------------
+
 -------------------- 11.12.2026 13:19 start -----------------------------
 The installer build for the new app (`ytd/`) is still running. I'll send the full answer, including the signing and legal questions, when it finishes.
 
