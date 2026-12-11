@@ -30,10 +30,17 @@ The app updates itself from the latest GitHub release: at start and once a day i
 
 1. Raise the version: `npm version <x.y.z> --no-git-tag-version` (the installer takes it from
    `package.json`), commit and push.
-2. `npm run release` on the machine with the private key (`~/.tauri/ytd.key`, or `YTD_SIGNING_KEY`).
-   It builds, signs and publishes `ytd-v<version>` as the latest release. `-- --dry-run` publishes nothing.
-3. Linux: build on a Linux machine, then add the files here:
-   `npm run release -- --add <ytd_..._amd64.AppImage> --add <ytd_..._amd64.deb>`.
+2. `npm run release` on the machine with the private key (`~/.tauri/ytd.key`, or `YTD_SIGNING_KEY`)
+   and a `gh` login. It builds and signs the Windows installer and the Linux `.deb`, `.rpm` and
+   `.AppImage`, and publishes them with `latest.json` as the latest release `ytd-v<version>`.
+   `-- --dry-run` publishes nothing, `-- --no-linux` builds the Windows installer only.
+3. On Windows the Linux packages are built in WSL (`-- --wsl <name>`, default `Ubuntu`) by
+   `scripts/build-linux.sh`, in a clean checkout of HEAD in `~/ytd-build` there. WSL needs, once:
+   Rust (`curl -sSf https://sh.rustup.rs | sh -s -- -y`), Node.js 22 (on PATH or in `~/.local/node`)
+   and `sudo apt-get install -y build-essential curl wget file unzip xz-utils patchelf pkg-config
+   libssl-dev libxdo-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev`.
+   `bash scripts/build-linux.sh --check` says what is missing. On a Linux machine, `npm run release`
+   builds the Linux packages only.
 
 Keep a copy of `~/.tauri/ytd.key` somewhere safe and never commit it: installed apps only accept
 updates signed with it. Another release marked "latest" in this repository (for the old Python app)

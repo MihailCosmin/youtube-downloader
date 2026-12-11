@@ -1,3 +1,30 @@
+-------------------- 11.12.2026 19:57 start -----------------------------
+I fixed N11 and checked it in the real app on Windows. Commit `b2d0c02` is pushed to `main`.
+
+**What was wrong:** WebResourceRequested doesn't say which frame a request belongs to, and the webview's address at that moment is still the previous page. So an address the user opened was checked as an iframe of that previous page, and uBO's local-network rules answered 403.
+
+**Fix, in `ytd/src-tauri/src/netfilter_win.rs`:** the NavigationStarting event, which comes before the request, now records where the main frame is going. That page's request is checked as a first-party `document`, with its own address as the source. Each recorded address is used once, and the `#fragment` is ignored. Every other document request is still checked as an iframe of the current page.
+
+**Verified:**
+- **Two new unit tests pass,** along with the existing tests related to them:
+  - `main_frame_documents_are_first_party` in `netfilter_win.rs`.
+  - `a_page_the_user_opens_is_not_a_third_party_frame` in `adblock.rs`: with third-party rules for local and other addresses, 127.0.0.1, 192.168.x and example.org are allowed when opened as a page and blocked as iframes inside YouTube.
+- Clippy with `-D warnings` is clean.
+- **Real app** (debug build driven through its developer-tools port, with the full 167,598 rules), starting from YouTube:
+  - Typing a local address (http://127.0.0.1:18765/) now opens the page.
+  - Clicking a link to it also opens the page.
+  - example.org opens.
+  - The same local address loaded as an iframe inside YouTube still comes back empty, so it is still blocked.
+
+**Linux:** no change was needed. The Linux blocking rules already end with an exception for top-level pages, so a page the user opens is never blocked there.
+
+`cargo fmt --check` reports differences in many files I didn't touch, such as `build.rs` and long lines in `adblock.rs`. The repository's code isn't kept in rustfmt's style, so I didn't treat that check as required.
+
+I also committed the earlier uncommitted changes, which were the N11 done mark in `tasklist.json` and the reply log. Nothing is left running, and the temporary test files on D: are deleted.
+
+No background process, next task can be sent
+-------------------- 11.12.2026 19:57 end -------------------------------
+
 -------------------- 11.12.2026 19:26 start -----------------------------
 I finished N10 (commit `a266544`, pushed to `main`), and it works in the real app on Windows. The Linux part has never been compiled: the ubuntu helper still lacks the GTK -dev packages, so I added that check to N7.
 
