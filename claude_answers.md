@@ -1,3 +1,38 @@
+-------------------- 11.12.2026 09:31 start -----------------------------
+The installer rebuild is still running after 10 minutes; when it finishes I'll reinstall, check the feed fix and the start-up subscription check, clean up and commit.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 09:31 end -------------------------------
+
+-------------------- 10.12.2026 09:47 start -----------------------------
+The new app is built and works on Windows; Linux is not verified yet. The installer is `C:\Users\munte\Develop\youtube-downloader\ytd\src-tauri\target\release\bundle\nsis\ytd_0.1.0_x64-setup.exe`, and the code is pushed (`b6fe931`). The old Qt app is untouched.
+
+**What's in it**
+- **Download:** paste or drop a link. A video shows its format table; a playlist shows a checkable list with range selection and "Subscribe".
+- **Other screens:** queue, history, subscriptions, presets, expert mode with every yt-dlp option, and settings.
+- **Shortcuts:** tray, hotkey (Ctrl+Shift+Y), copied-link banner, `ytd <url> -p <preset>`, `ytdl://` links and a browser extension in `ytd/extension/`.
+
+**Checked in the running app:** video probe and download, MP3 320k with cover and tags, a 182-item playlist with range selection, expert search, the history confirm dialog and the light theme. Tests pass 8/8 with 0 type errors.
+
+**Not checked (task N4):** tray, hotkey, drag and drop, copied-link banner, subscriptions, pause/resume in the UI, the extension and the installer itself.
+
+**Differences from the proposal**
+- The installer is 109.5 MB, not the ~50 MB I estimated, because deno and ffmpeg are large.
+- The app updates yt-dlp but not itself (N5).
+- There is no language setting; it's English only (N6).
+- On Linux it uses the system's ffmpeg instead of a bundled one.
+
+**Linux:** on the Raspberry Pi the tests pass 8/8, but the app can't be built there without installing the GTK dev packages with `sudo`. I asked your `ubuntu` machine to build it and am waiting for the reply (N7).
+
+I installed Rust on `D:\ClaudeData\rust`, which isn't on your PATH.
+
+**Questions**
+1. Task N2 is a real-screen test of the old Qt UI. Shall I drop it, since the new app replaces that UI? I recommend yes.
+2. Do you want other interface languages? If so, which?
+
+Long background process running, but you can send next task
+-------------------- 10.12.2026 09:47 end -------------------------------
+
 -------------------- 10.12.2026 09:40 start -----------------------------
 The rebuild with the path fix is running. I added three follow-up tasks: N4 (check tray, hotkey, drag and drop and the extension on a real desktop), N5 (app self-update) and N6 (interface language).
 
