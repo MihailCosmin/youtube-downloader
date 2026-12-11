@@ -1,3 +1,13 @@
+-------------------- 11.12.2026 11:32 start -----------------------------
+ytd is not yet built on Linux: I asked the `ubuntu` machine to do it (request Hise6rt), and it is queued behind that machine's forceCGM build.
+
+The request covers building the `.deb` and AppImage from `cf36eba`, checking that the bundled `yt-dlp` and `deno` still run, starting the app, downloading a video and an MP3, and updating a 0.2.0 test build to 0.2.1. When the reply arrives I'll fix what fails and close N7.
+
+N7 is reopened as `todo` until then; that and the reply log are committed and pushed.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 11:32 end -------------------------------
+
 -------------------- 11.12.2026 11:30 start -----------------------------
 Committed and pushed; writing the summary now.
 
