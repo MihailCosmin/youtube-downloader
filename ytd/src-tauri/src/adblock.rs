@@ -275,6 +275,7 @@ pub fn bundled_ubo() -> (String, Vec<Resource>) {
 }
 
 #[derive(Debug, PartialEq)]
+#[cfg_attr(not(windows), allow(dead_code))] // Linux blocks with WebKit content rules
 pub enum Verdict {
     Allow,
     Block,
@@ -283,6 +284,7 @@ pub enum Verdict {
 }
 
 /// The decision for one request: `kind` is adblock's request type (script, xhr, image, ...).
+#[cfg_attr(not(windows), allow(dead_code))] // Linux blocks with WebKit content rules
 pub fn check(engine: &Engine, url: &str, source: &str, kind: &str, method: &str) -> Verdict {
     let Ok(request) = Request::new(url, source, kind, method) else { return Verdict::Allow };
     let result = engine.check_network_request(&request);
@@ -503,6 +505,7 @@ impl Adblock {
         self.status.lock().unwrap().clone()
     }
 
+    #[cfg_attr(not(windows), allow(dead_code))] // Linux blocks with WebKit content rules
     pub fn check(&self, url: &str, source: &str, kind: &str, method: &str) -> Verdict {
         if !self.enabled() {
             return Verdict::Allow;

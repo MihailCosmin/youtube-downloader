@@ -1,3 +1,37 @@
+-------------------- 11.12.2026 20:04 start -----------------------------
+I've written the release script, but the Linux packages can't be built until you install the Linux build libraries in WSL, which needs your sudo password. Nothing has been built or uploaded yet. Commit `1897f1b` is pushed.
+
+**Please run this once in an Ubuntu (WSL) terminal:**
+```
+sudo apt-get update && sudo apt-get install -y build-essential curl wget file unzip xz-utils patchelf pkg-config libssl-dev libxdo-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+```
+Then tell me it's done.
+
+**After that, one command on Windows does everything:** `cd ytd; npm run release`. It:
+1. Checks the WSL setup first, so a missing library stops it before the long Windows build.
+2. Builds the signed Windows installer.
+3. Builds the Linux `.deb`, `.rpm` and `.AppImage` in WSL, from a fresh copy of the latest commit in `~/ytd-build`. It works there because the Windows folder holds the Windows versions of yt-dlp and deno.
+4. Writes `latest.json` with all four packages, so the in-app updater can update Windows, AppImage, deb and rpm installs.
+5. Publishes the release `ytd-v<version>` through your `gh` login and marks it as the latest.
+
+Options: `--dry-run` builds but uploads nothing, `--no-linux` builds the Windows installer only, `--notes "..."` sets the release text. On a Linux machine the same command builds only the Linux packages. The steps are in `ytd/README.md`.
+
+**Already set up on this PC:**
+- Your WSL Ubuntu disk image moved from C: to `D:\WSL\Ubuntu`, and WSL starts fine from there.
+- Rust 1.100 and Node 22.24 are installed in your WSL home, without sudo.
+- The signing key `~/.tauri/ytd.key` is present, and `gh` is logged in as MihailCosmin (it isn't on PATH, so the script finds it in `C:\Program Files\GitHub CLI`).
+- `tauri.conf.json` now also builds the `.rpm`. On Fedora-type systems it needs `/usr/bin/ffmpeg` and `libayatana-appindicator-gtk3`.
+- `.gitattributes` keeps `.sh` files with Linux line endings.
+
+The only part tested so far is the WSL setup check. It correctly listed the 9 missing packages and printed the install command above.
+
+The Linux build has never compiled (task N7). When I do the first dry run, I'll fix any compile errors, as you agreed.
+
+**Decision for you:** there is no `ytd` release on GitHub yet, and the version is `0.2.0`. After a successful dry run, shall I publish `ytd-v0.2.0` as the latest release? It would replace the old Python app's `v0.0.3` as "Latest".
+
+No background process, next task can be sent
+-------------------- 11.12.2026 20:04 end -------------------------------
+
 -------------------- 11.12.2026 19:57 start -----------------------------
 I fixed N11 and checked it in the real app on Windows. Commit `b2d0c02` is pushed to `main`.
 
