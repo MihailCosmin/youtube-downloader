@@ -1,3 +1,23 @@
+-------------------- 11.12.2026 11:27 start -----------------------------
+The ytd build with the new language setting is still compiling the Rust part (past 10 minutes). Type check is clean and 12/12 tests pass. When the build finishes I'll check the language switching in the running app, then commit and push.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 11:27 end -------------------------------
+
+-------------------- 11.12.2026 11:06 start -----------------------------
+ytd 0.2.0 can now update itself from GitHub releases, but **no release is published yet**, so there is nothing for it to update from. On Windows, an installed 0.2.0 test build found 0.2.1 on a local server, installed it and restarted. `svelte-check` is clean and 9/9 tests pass. Committed and pushed (`029d510`).
+
+- **In the app:** it checks at start and once a day, then shows an "Install and restart" banner. Settings has a "Check for updates" button and an off switch.
+- **Releasing:** `npm run release` in `ytd/` builds, signs and publishes. A dry run of the final script's build and signing worked; the real publish step has not run.
+- **Signing key:** `C:\Users\munte\.tauri\ytd.key`, no password. **Back it up:** if it is lost, installed copies can no longer update.
+- **Your PC:** ytd 0.2.0 is installed, replacing 0.1.0. Until a release exists, "Check for updates" shows "Could not fetch a valid release JSON from the remote".
+- **Linux:** updating there is untested; I added it to N7.
+
+**Shall I publish ytd 0.2.0 now?** The repo is public, and the release would become "Latest" in place of the old Python app's v0.0.3. I recommend yes.
+
+No background process, next task can be sent
+-------------------- 11.12.2026 11:06 end -------------------------------
+
 -------------------- 11.12.2026 10:55 start -----------------------------
 The release script is fixed and the dry run is running again (about 7 minutes at most).
 
