@@ -3,12 +3,16 @@
   import type { Settings } from '../engine/types';
   import { app, guard, toast, ui } from './store.svelte';
   import { applySettings } from './integration';
+  import { appVersion, checkForUpdate, installUpdate } from './updater';
 
   const s = $derived((ui.rev, { ...app.settings }));
   const tools = $derived((ui.rev, app.tools));
   const presets = $derived((ui.rev, app.presets));
   let updating = $state(false);
   let updateText = $state('');
+  let version = $state('');
+  let checking = $state(false);
+  void appVersion().then(v => (version = v));
 
   const FIELDS = ['title', 'id', 'uploader', 'upload_date', 'playlist_title', 'resolution', 'duration', 'channel'];
   const ENGINE = [['ytdlpPath', 'yt-dlp'], ['ffmpegPath', 'ffmpeg'], ['denoPath', 'deno']] as const;
@@ -27,6 +31,13 @@
     const t = app.settings.template;
     const tag = `%(${field})s`;
     set({ template: t.endsWith('.%(ext)s') ? `${t.slice(0, -'.%(ext)s'.length)} ${tag}.%(ext)s` : t + tag });
+  }
+  async function checkApp() {
+    checking = true;
+    const found = await guard(checkForUpdate);
+    checking = false;
+    ui.updateLater = false;
+    if (found === '') toast('YT Downloader is up to date');
   }
   async function update() {
     updating = true;
@@ -87,7 +98,14 @@
     <div class="checks">
       <label><input type="checkbox" checked={s.clipboardWatch} onchange={e => set({ clipboardWatch: e.currentTarget.checked })} />Offer to download copied links</label>
       <label><input type="checkbox" checked={s.closeToTray} onchange={e => set({ closeToTray: e.currentTarget.checked })} />Closing the window keeps the app in the tray</label>
+      <label><input type="checkbox" checked={s.checkUpdates} onchange={e => set({ checkUpdates: e.currentTarget.checked })} />Look for a new version of the app</label>
     </div>
+    <div class="row"><span class="label">Version</span><span>{version}</span>
+      {#if ui.update}
+        <button class="primary" disabled={!!ui.updating} onclick={() => guard(installUpdate)}>{ui.updating || `Install ${ui.update} and restart`}</button>
+      {:else}
+        <button disabled={checking} onclick={checkApp}>{checking ? 'Checking…' : 'Check for updates'}</button>
+      {/if}</div>
   </section>
 
   <section class="panel">

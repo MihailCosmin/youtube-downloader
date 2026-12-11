@@ -13,7 +13,13 @@ export const ui = $state({
   input: '',
   toast: '',
   /** URL seen in the clipboard, waiting for the user's yes */
-  clip: ''
+  clip: '',
+  /** version of a newer app that can be installed */
+  update: '',
+  /** progress text while the update is installed */
+  updating: '',
+  /** the banner was closed */
+  updateLater: false
 });
 
 let pending = false;

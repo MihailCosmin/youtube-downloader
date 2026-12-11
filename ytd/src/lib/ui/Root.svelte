@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { app, guard, ui, type View } from './store.svelte';
   import { downloadUrls, start } from './integration';
+  import { installUpdate } from './updater';
   import DownloadView from './DownloadView.svelte';
   import QueueView from './QueueView.svelte';
   import HistoryView from './HistoryView.svelte';
@@ -29,6 +30,13 @@
     {/each}
   </nav>
   <main>
+    {#if ui.update && !ui.updateLater}
+      <div class="panel row banner">
+        <span class="grow ellipsis">{ui.updating || `Version ${ui.update} of YT Downloader is available`}</span>
+        <button class="primary" disabled={!!ui.updating} onclick={() => guard(installUpdate)}>Install and restart</button>
+        <button disabled={!!ui.updating} onclick={() => (ui.updateLater = true)}>Later</button>
+      </div>
+    {/if}
     {#if ui.clip}
       <div class="panel row banner">
         <span class="grow ellipsis">Copied: {ui.clip}</span>

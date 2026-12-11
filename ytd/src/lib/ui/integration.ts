@@ -8,6 +8,7 @@ import { parseLaunchArgs } from '../engine/launch';
 import { extractUrls } from '../engine/probe';
 import { tauriBackend } from '../tauri';
 import { app, guard, toast, ui } from './store.svelte';
+import { checkForUpdate, restartedByUpdate } from './updater';
 
 export function downloadUrls(urls: string[], presetId = '') {
   if (!urls.length) return;
@@ -99,7 +100,12 @@ export async function start() {
     if (app.settings.closeToTray) await getCurrentWindow().hide();
     else await quit();
   });
-  handleArgs(await invoke<string[]>('launch_args'));
+  // after an update the installer passes the old command line again: those links were already added
+  if (!(await restartedByUpdate())) handleArgs(await invoke<string[]>('launch_args'));
+  // silent: offline or no release yet is not worth a message
+  const lookForUpdate = () => { if (app.settings.checkUpdates) void checkForUpdate().catch(e => console.warn(e)); };
+  lookForUpdate();
+  setInterval(lookForUpdate, 24 * 3600_000);
   void app.checkDueSubscriptions();
   setInterval(() => void app.checkDueSubscriptions(), 5 * 60_000);
 }

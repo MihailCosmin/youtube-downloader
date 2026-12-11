@@ -73,6 +73,7 @@ export const defaultSettings = (folder = ''): Settings => ({
   clipboardWatch: true,
   hotkey: 'CommandOrControl+Shift+Y',
   closeToTray: false,
+  checkUpdates: true,
   defaultPreset: 'video-best',
   globalExpert: {},
   globalExtra: ''

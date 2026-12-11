@@ -184,6 +184,12 @@ export class QueueManager {
     await this.requeueRunning();
   }
 
+  /** Undo `shutdown` when the app stays open after all. */
+  reopen() {
+    this.closing = false;
+    this.pump();
+  }
+
   startAll() {
     this.paused = false;
     this.onChange();

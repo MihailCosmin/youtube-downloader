@@ -16,6 +16,12 @@ fn quit(app: AppHandle) {
     app.exit(0);
 }
 
+/// Linux: start the freshly installed version (on Windows the installer does it).
+#[tauri::command]
+fn restart(app: AppHandle) {
+    app.request_restart();
+}
+
 fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -71,6 +77,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(engine::Running::default())
         .invoke_handler(tauri::generate_handler![
             engine::engine_spawn,
@@ -87,6 +94,7 @@ pub fn run() {
             files::show_file,
             launch_args,
             quit,
+            restart,
         ])
         .setup(|app| {
             // AppImage and portable builds have no installer that registers ytdl://

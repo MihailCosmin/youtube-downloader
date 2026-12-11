@@ -202,13 +202,13 @@
     {
       "id": "youtube-downloader-N5",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "sonnet",
       "effort": "high",
       "short": "ytd: update the app itself from GitHub releases",
-      "details": "Continues N3. The app updates yt-dlp but not itself. Tauri updater plugin: needs a signing key pair kept outside the repo and releases published with gh from this machine (CI is local only).",
-      "done": null
+      "details": "Continues N3. The app updates yt-dlp but not itself. Tauri updater plugin: needs a signing key pair kept outside the repo and releases published with gh from this machine (CI is local only). Done 11.12.2026: ytd 0.2.0 has tauri-plugin-updater: check at start and daily (setting), banner and Settings button, install and restart. npm run release (ytd/scripts/release.mjs) builds, signs and publishes ytd-v<version> with latest.json; private key in ~/.tauri/ytd.key (no password), outside the repo. Verified on Windows against a local server: installed 0.2.0 found 0.2.1, installed it and restarted without repeating the startup link; svelte-check clean, 9/9 tests. No GitHub release published yet (waits for the user go).",
+      "done": "2026-12-11T09:40:19"
     },
     {
       "id": "youtube-downloader-N6",
@@ -229,7 +229,7 @@
       "model": "sonnet",
       "effort": "medium",
       "short": "ytd: build and start the app on Linux (.deb, AppImage)",
-      "details": "Continues N3. Asked through wb helper (requests Hh8q27v and Hh8w8wr). Raspberry Pi arm64 on 10.12.2026: npm ci, binaries, 8/8 tests and svelte-check pass; tauri build not run there (no sudo for the GTK -dev packages). Waiting for the x86_64 machine 'ubuntu'.",
+      "details": "Continues N3. Asked through wb helper (requests Hh8q27v and Hh8w8wr). Raspberry Pi arm64 on 10.12.2026: npm ci, binaries, 8/8 tests and svelte-check pass; tauri build not run there (no sudo for the GTK -dev packages). Waiting for the x86_64 machine 'ubuntu'. Since N5 (0.2.0): also check that the app finds an update on Linux, and ship the AppImage and .deb with: npm run release -- --add <file> on the Windows machine that holds the signing key.",
       "depends_on": [
         "youtube-downloader-N3"
       ],
