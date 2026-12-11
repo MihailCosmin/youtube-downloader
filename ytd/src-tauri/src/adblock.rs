@@ -6,11 +6,15 @@
 //! - Cosmetic filters and scriptlets: YouTube's video ads are not blockable by URL, so uBO's
 //!   scriptlets (json-prune, set-constant, ...) run in every frame before the page's scripts
 //!   (`init_scripts`); other sites get their hiding rules when a page has loaded (`page_script`).
+//!   `adblock/cosmetic.js`, first in every frame, applies them: CSS, procedural filters
+//!   (:has-text, :upward, :xpath, :matches-css, :remove(), :remove-attr() ...), and generic
+//!   hiding: the top frame sends its class names and ids (`class_id_message`, through
+//!   `netfilter_win.rs` / `netfilter_linux.rs`) and gets the matching generic rules back.
 //!
 //! The filter lists are downloaded at start when older than a day and then once a day; the
 //! compiled engine is kept in `<app data>/adblock/engine.dat` so that a start needs no network.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -37,6 +41,10 @@ const BUNDLED_UBO: &str = include_str!("../adblock/ubo-resources.json");
 const MAX_AGE: Duration = Duration::from_secs(24 * 3600);
 /// Bit 0 lets a list use uBO's `trusted-*` scriptlets; the app trusts all of its lists, as Brave does.
 const TRUSTED: PermissionMask = PermissionMask::from_bits(1);
+
+/// Raised when the same lists compile into a different engine: 2 = procedural filters parsed
+/// (adblock's css-validation), so an engine saved before is compiled again at start.
+const ENGINE_FORMAT: u32 = 2;
 
 /// WebKit refuses a content rule list with more rules than this.
 const MAX_CONTENT_RULES: usize = 150_000;
@@ -287,63 +295,81 @@ pub fn check(engine: &Engine, url: &str, source: &str, kind: &str, method: &str)
     }
 }
 
-/// The CSS and the script that cosmetic resources ask for.
-fn css_and_js(res: &UrlSpecificResources) -> (String, String) {
+/// What a page's cosmetic resources ask for: hiding CSS (one rule per line), scriptlets, and the
+/// procedural filters (a JSON array for `cosmetic.js`).
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Cosmetic {
+    css: String,
+    js: String,
+    procedural: String,
+}
+
+impl Cosmetic {
+    fn is_empty(&self) -> bool {
+        self.css.is_empty() && self.js.trim().is_empty() && self.procedural.is_empty()
+    }
+}
+
+fn cosmetic(res: &UrlSpecificResources) -> Cosmetic {
     let mut rules: Vec<String> = res.hide_selectors.iter().map(|s| format!("{s}{{display:none!important}}")).collect();
+    let mut procedural: Vec<String> = Vec::new();
     for action in &res.procedural_actions {
-        // procedural filters (:has-text, :upward, ...) need a JS engine of their own: only the CSS ones
-        if let Some((selector, style)) =
-            serde_json::from_str::<ProceduralOrActionFilter>(action).ok().and_then(|f| f.as_css())
-        {
-            rules.push(format!("{selector}{{{style}}}"));
+        let Ok(filter) = serde_json::from_str::<ProceduralOrActionFilter>(action) else { continue };
+        match filter.as_css() {
+            Some((selector, style)) => rules.push(format!("{selector}{{{style}}}")),
+            // :has-text, :upward, :remove() ... run in the page (cosmetic.js)
+            None => procedural.push(action.clone()),
         }
     }
     rules.sort();
-    // one rule per selector: an invalid selector in a list would drop the whole list
-    (rules.join("\n"), res.injected_script.clone())
+    procedural.sort();
+    Cosmetic {
+        // one rule per selector: an invalid selector in a list would drop the whole list
+        css: rules.join("\n"),
+        js: res.injected_script.clone(),
+        procedural: if procedural.is_empty() { String::new() } else { format!("[{}]", procedural.join(",")) },
+    }
 }
 
-/// JS that runs the scriptlets at once and adds the CSS as soon as the document has a root.
-fn apply_js(css: &str, js: &str) -> String {
+/// The cosmetic filter engine of every frame (`init_scripts` puts it first).
+const COSMETIC_JS: &str = include_str!("../adblock/cosmetic.js");
+
+/// JS that runs the scriptlets at once and hands the CSS and procedural filters to `cosmetic.js`.
+fn apply_js(c: &Cosmetic) -> String {
     let mut s = String::new();
-    if !js.trim().is_empty() {
+    if !c.js.trim().is_empty() {
         s.push_str("try{(function(){\n");
-        s.push_str(js);
+        s.push_str(&c.js);
         s.push_str("\n})();}catch(e){}\n");
     }
-    if !css.is_empty() {
-        let css = serde_json::to_string(css).unwrap_or_default();
-        s.push_str(&format!(
-            "(function(){{var add=function(){{var st=document.createElement('style');st.textContent={css};\
-             (document.head||document.documentElement).appendChild(st)}};\
-             if(document.documentElement)add();else document.addEventListener('readystatechange',add,{{once:true}})}})();\n"
-        ));
+    if !c.css.is_empty() || !c.procedural.is_empty() {
+        s.push_str("(function(){var C=window.__ytdCosmetic;if(!C)return;\n");
+        if !c.css.is_empty() {
+            s.push_str(&format!("C.css({});\n", serde_json::to_string(&c.css).unwrap_or_default()));
+        }
+        if !c.procedural.is_empty() {
+            s.push_str(&format!("C.procedural({});\n", c.procedural));
+        }
+        s.push_str("})();\n");
     }
     s
 }
 
-/// One start script per distinct set of rules of `START_HOSTS`, each guarded by its hosts
-/// (one broken scriptlet must not stop the others).
+/// The start scripts: the cosmetic engine, then one script per distinct set of rules of
+/// `START_HOSTS`, each guarded by its hosts (one broken scriptlet must not stop the others).
 pub fn init_scripts(engine: &Engine) -> Vec<String> {
-    let mut groups: BTreeMap<(String, String), Vec<&str>> = BTreeMap::new();
+    let mut groups: BTreeMap<Cosmetic, Vec<&str>> = BTreeMap::new();
     for host in START_HOSTS {
-        let res = engine.url_cosmetic_resources(&format!("https://{host}/"));
-        let (css, js) = css_and_js(&res);
-        if !css.is_empty() || !js.trim().is_empty() {
-            groups.entry((css, js)).or_default().push(host);
+        let c = cosmetic(&engine.url_cosmetic_resources(&format!("https://{host}/")));
+        if !c.is_empty() {
+            groups.entry(c).or_default().push(host);
         }
     }
-    groups
-        .into_iter()
-        .map(|((css, js), hosts)| {
-            let test = hosts.iter().map(|h| format!("h==={}", serde_json::to_string(h).unwrap())).collect::<Vec<_>>();
-            format!(
-                "(function(){{var h=location.hostname;if(!({}))return;\n{}}})();",
-                test.join("||"),
-                apply_js(&css, &js)
-            )
-        })
-        .collect()
+    let hosts = groups.into_iter().map(|(c, hosts)| {
+        let test = hosts.iter().map(|h| format!("h==={}", serde_json::to_string(h).unwrap())).collect::<Vec<_>>();
+        format!("(function(){{var h=location.hostname;if(!({}))return;\n{}}})();", test.join("||"), apply_js(&c))
+    });
+    std::iter::once(COSMETIC_JS.to_string()).chain(hosts).collect()
 }
 
 /// JS for a page that has loaded, on a host that is not in the start script (late, but its
@@ -353,9 +379,70 @@ pub fn page_script(engine: &Engine, url: &str) -> Option<String> {
     if START_HOSTS.contains(&host.as_str()) {
         return None;
     }
-    let (css, js) = css_and_js(&engine.url_cosmetic_resources(url));
-    let s = apply_js(&css, &js);
-    (!s.is_empty()).then(|| format!("if(!window.__ytdCosmetic){{window.__ytdCosmetic=1;\n{s}}}"))
+    let s = apply_js(&cosmetic(&engine.url_cosmetic_resources(url)));
+    (!s.is_empty()).then(|| format!("if(!window.__ytdPageRules){{window.__ytdPageRules=1;\n{s}}}"))
+}
+
+/// Class names and ids at most this long are looked up; at most this many per message.
+const MAX_NAME: usize = 256;
+const MAX_NAMES: usize = 2000;
+
+/// What `cosmetic.js` sends: the new class names and ids of the top frame.
+#[derive(Deserialize)]
+struct ClassIdMessage {
+    ytd: String,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    classes: Vec<String>,
+    #[serde(default)]
+    ids: Vec<String>,
+}
+
+/// The message as (page URL, classes, ids), or None when it is not one of `cosmetic.js`.
+/// It comes as a JSON string holding the object (an object is accepted too).
+fn parse_message(json: &str) -> Option<ClassIdMessage> {
+    let value: serde_json::Value = serde_json::from_str(json).ok()?;
+    let value = match value {
+        serde_json::Value::String(s) => serde_json::from_str(&s).ok()?,
+        v => v,
+    };
+    let mut m: ClassIdMessage = serde_json::from_value(value).ok()?;
+    if m.ytd != "cosmetic" {
+        return None;
+    }
+    let keep = |v: &mut Vec<String>| {
+        v.retain(|s| !s.is_empty() && s.len() <= MAX_NAME);
+        v.truncate(MAX_NAMES);
+    };
+    keep(&mut m.classes);
+    keep(&mut m.ids);
+    Some(m)
+}
+
+/// The JS answer to the class names and ids of a page: the generic hiding rules they match
+/// (adblock-rust's `hidden_class_id_selectors`), or switching the lookups off when the page has
+/// a `$generichide` exception. None: nothing to do.
+fn class_id_answer(engine: &Engine, exceptions: &PageExceptions, classes: &[String], ids: &[String]) -> Option<String> {
+    if exceptions.generichide {
+        return Some("window.__ytdCosmetic&&__ytdCosmetic.generic(false);".into());
+    }
+    let mut selectors = engine.hidden_class_id_selectors(classes, ids, &exceptions.exceptions);
+    if selectors.is_empty() {
+        return None;
+    }
+    selectors.sort();
+    selectors.dedup();
+    let list = serde_json::to_string(&selectors).ok()?;
+    Some(format!("window.__ytdCosmetic&&__ytdCosmetic.hide({list});"))
+}
+
+/// The page's unhide exceptions for generic rules and its `$generichide` state.
+#[derive(Default)]
+struct PageExceptions {
+    url: String,
+    exceptions: HashSet<String>,
+    generichide: bool,
 }
 
 // ---------------------------------------------------------------- app state
@@ -375,6 +462,9 @@ pub struct Status {
     /// WebKit content rules made from the network rules (Linux), 0 elsewhere
     #[serde(default)]
     pub content_rules: usize,
+    /// ENGINE_FORMAT of the ytd that compiled the engine
+    #[serde(default)]
+    pub format: u32,
     #[serde(skip_deserializing)]
     pub ready: bool,
     #[serde(skip_deserializing)]
@@ -389,6 +479,8 @@ pub struct Adblock {
     enabled: AtomicBool,
     busy: AtomicBool,
     status: Mutex<Status>,
+    /// the exceptions of the last page that sent its class names and ids
+    page: Mutex<PageExceptions>,
 }
 
 impl Adblock {
@@ -399,6 +491,7 @@ impl Adblock {
             enabled: AtomicBool::new(true),
             busy: AtomicBool::new(false),
             status: Mutex::new(Status::default()),
+            page: Mutex::new(PageExceptions::default()),
         }
     }
 
@@ -432,6 +525,33 @@ impl Adblock {
             return None;
         }
         self.engine.read().unwrap().as_ref().and_then(|e| page_script(e, url))
+    }
+
+    /// The answer to a message of `cosmetic.js` (JSON text): JS for the page that sent it, or
+    /// None. `source` is the page's URL as the webview reports it, when it does (Windows).
+    pub fn class_id_message(&self, json: &str, source: Option<&str>) -> Option<String> {
+        if !self.enabled() {
+            return None;
+        }
+        let m = parse_message(json)?;
+        let url = source.filter(|s| !s.is_empty()).unwrap_or(&m.url);
+        if !url.starts_with("http") {
+            return None;
+        }
+        let guard = self.engine.read().unwrap();
+        let engine = guard.as_ref()?;
+        let mut page = self.page.lock().unwrap();
+        if page.url != url {
+            // the exceptions depend on the host; $generichide on the whole URL
+            let res = engine.url_cosmetic_resources(url);
+            *page = PageExceptions { url: url.to_string(), exceptions: res.exceptions, generichide: res.generichide };
+        }
+        class_id_answer(engine, &page, &m.classes, &m.ids)
+    }
+
+    fn set_engine(&self, engine: Engine) {
+        *self.engine.write().unwrap() = Some(engine);
+        *self.page.lock().unwrap() = PageExceptions::default();
     }
 
     /// The WebKit content rules to add to a new webview (Linux), or None when blocking is off
@@ -468,8 +588,11 @@ impl Adblock {
         engine.use_resources(resources);
         let meta = std::fs::read_to_string(self.path("meta.json")).ok();
         let mut status: Status = meta.and_then(|m| serde_json::from_str(&m).ok()).unwrap_or_default();
+        if status.format != ENGINE_FORMAT {
+            return false; // compiled by an older ytd: compile again
+        }
         status.ready = true;
-        *self.engine.write().unwrap() = Some(engine);
+        self.set_engine(engine);
         *self.status.lock().unwrap() = status;
         true
     }
@@ -604,11 +727,12 @@ async fn update(app: &AppHandle, ab: &Arc<Adblock>) -> Result<(), String> {
         failed,
         resources: source,
         content_rules: content_count,
+        format: ENGINE_FORMAT,
         ready: true,
         ..Status::default()
     };
     write_atomic(&ab.path("meta.json"), &serde_json::to_vec(&status).unwrap_or_default())?;
-    *ab.engine.write().unwrap() = Some(engine);
+    ab.set_engine(engine);
     *ab.status.lock().unwrap() = status;
     crate::browse::rules_changed(app);
     Ok(())
@@ -725,9 +849,11 @@ mod tests {
              example.com##.banner\n",
         );
         let scripts = init_scripts(&e);
-        assert!(!scripts.is_empty() && scripts.len() < START_HOSTS.len(), "hosts with the same rules share a script");
-        assert!(!scripts.iter().any(|s| s.contains("youtube-nocookie")), "no rules there");
-        let s = scripts.iter().find(|s| s.contains("h===\"www.youtube.com\"")).expect("www.youtube.com");
+        assert_eq!(scripts[0], COSMETIC_JS, "the cosmetic engine comes first");
+        let hosts = &scripts[1..];
+        assert!(!hosts.is_empty() && hosts.len() < START_HOSTS.len(), "hosts with the same rules share a script");
+        assert!(!hosts.iter().any(|s| s.contains("youtube-nocookie")), "no rules there");
+        let s = hosts.iter().find(|s| s.contains("h===\"www.youtube.com\"")).expect("www.youtube.com");
         assert!(s.contains("function jsonPrune"), "uBO's json-prune with its dependencies");
         assert!(s.contains("playerResponse.adPlacements"));
         assert!(s.contains("function trustedReplaceFetchResponse"), "trusted scriptlets are allowed");
@@ -736,6 +862,75 @@ mod tests {
         // example.com gets its rules after loading; YouTube is not done twice
         assert!(page_script(&e, "https://example.com/a").unwrap().contains(".banner{display:none!important}"));
         assert!(page_script(&e, "https://www.youtube.com/watch?v=1").is_none());
+    }
+
+    #[test]
+    fn procedural_filters_go_to_the_page() {
+        let e = engine(
+            "youtube.com##ytd-rich-item-renderer:has-text(/Sponsored|Gesponsert/)\n\
+             youtube.com##.badge:upward(ytd-rich-item-renderer)\n\
+             youtube.com##.promo:remove()\n\
+             youtube.com##.x:style(opacity: 0 !important)\n\
+             example.com##div:has-text(Advertisement) > span\n\
+             example.com##a[onclick]:remove-attr(onclick)\n\
+             example.com##.plain\n",
+        );
+        let s = init_scripts(&e).join("\n");
+        let call = s.lines().find(|l| l.starts_with("C.procedural(")).expect("procedural filters");
+        let json = call.trim_start_matches("C.procedural(").trim_end_matches(");");
+        let filters: Vec<serde_json::Value> = serde_json::from_str(json).unwrap();
+        assert_eq!(filters.len(), 3, "{filters:?}");
+        let has_text = filters.iter().find(|f| f["selector"][1]["type"] == "has-text").unwrap();
+        assert_eq!(has_text["selector"][0]["arg"], "ytd-rich-item-renderer");
+        assert_eq!(has_text["selector"][1]["arg"], "/Sponsored|Gesponsert/");
+        assert!(filters.iter().any(|f| f["selector"][1]["type"] == "upward"));
+        assert!(filters.iter().any(|f| f["action"]["type"] == "remove"));
+        // a plain :style() stays CSS
+        assert!(s.contains(".x{opacity: 0 !important}"));
+        let page = page_script(&e, "https://example.com/").unwrap();
+        assert!(page.contains("window.__ytdPageRules"), "not the engine's own name");
+        assert!(page.contains("\"type\":\"has-text\"") && page.contains("\"type\":\"remove-attr\""));
+        assert!(page.contains(".plain{display:none!important}"));
+    }
+
+    #[test]
+    fn generic_class_and_id_rules_answer_the_page() {
+        let ab = Adblock::new(PathBuf::new());
+        ab.set_engine(engine(
+            "##.ad-banner\n##.sidebar-ads\n###top-ad\n##.wrap > .ad-banner\n\
+             example.com#@#.sidebar-ads\n\
+             @@||nogeneric.example^$generichide\n",
+        ));
+        let msg = |url: &str| {
+            serde_json::json!({"ytd": "cosmetic", "url": url, "classes": ["ad-banner", "sidebar-ads", "content", "wrap"], "ids": ["top-ad", "main"]})
+                .to_string()
+        };
+        let js = ab.class_id_message(&msg("https://news.example/a"), None).unwrap();
+        assert!(js.starts_with("window.__ytdCosmetic&&__ytdCosmetic.hide(["), "{js}");
+        for sel in [".ad-banner", ".sidebar-ads", "#top-ad", ".wrap > .ad-banner"] {
+            assert!(js.contains(&format!("\"{sel}\"")), "{sel} in {js}");
+        }
+        assert!(!js.contains("content") && !js.contains("main"));
+        // the page's unhide exception
+        let js = ab.class_id_message(&msg("https://example.com/"), None).unwrap();
+        assert!(js.contains("\".ad-banner\"") && !js.contains("sidebar-ads"), "{js}");
+        // $generichide: the page stops asking
+        let js = ab.class_id_message(&msg("https://nogeneric.example/"), None).unwrap();
+        assert!(js.contains("generic(false)"), "{js}");
+        // the page posts the object as a JSON string; the webview's own URL wins over the page's
+        let linux = serde_json::to_string(&msg("https://example.com/")).unwrap();
+        assert!(!ab.class_id_message(&linux, None).unwrap().contains("sidebar-ads"));
+        let windows = ab.class_id_message(&msg("https://example.com/"), Some("https://news.example/")).unwrap();
+        assert!(windows.contains("sidebar-ads"));
+        // not ours, not http, or nothing that matches
+        assert!(ab.class_id_message("\"{\\\"cmd\\\":\\\"x\\\"}\"", None).is_none());
+        assert!(ab.class_id_message("{\"ytd\":\"other\",\"classes\":[\"ad-banner\"]}", None).is_none());
+        assert!(ab.class_id_message(&msg("file:///c:/x"), None).is_none());
+        let none = serde_json::json!({"ytd": "cosmetic", "url": "https://a.example/", "classes": ["content"], "ids": []});
+        assert!(ab.class_id_message(&none.to_string(), None).is_none());
+        // switched off
+        ab.enabled.store(false, Ordering::SeqCst);
+        assert!(ab.class_id_message(&msg("https://news.example/a"), None).is_none());
     }
 
     #[test]
@@ -793,8 +988,7 @@ mod tests {
     }
 
     #[test]
-    fn year_is_plausible() {
-        assert!((2026..2100).contains(&current_year()));
+    fn year_is_plausible() {        assert!((2026..2100).contains(&current_year()));
     }
 
     /// Downloads the real lists: `cargo test -p ytd adblock -- --ignored`.
@@ -824,6 +1018,15 @@ mod tests {
         let s = init_scripts(&e).join("\n");
         assert!(s.contains("function jsonPrune") || s.contains("function jsonEdit"), "YouTube scriptlets");
         eprintln!("start script: {} KB", s.len() / 1024);
+        // procedural filters reach the page; generic class/id rules answer common ad classes
+        let yt = cosmetic(&e.url_cosmetic_resources("https://www.youtube.com/"));
+        let n = serde_json::from_str::<Vec<serde_json::Value>>(&yt.procedural).map(|v| v.len()).unwrap_or(0);
+        eprintln!("www.youtube.com: {n} procedural filters, {} CSS rules", yt.css.lines().count());
+        assert!(n > 0, "YouTube has procedural filters in uBO's lists");
+        let res = e.url_cosmetic_resources("https://news.example/");
+        let generic = e.hidden_class_id_selectors(["ad-banner", "adsbygoogle", "content"], ["ad_unit", "main"], &res.exceptions);
+        eprintln!("generic: {generic:?}");
+        assert!(generic.iter().any(|g| g == "#ad_unit"), "EasyList hides #ad_unit: {generic:?}");
         // Linux: the same lists as WebKit content rules; YTD_CONTENT_RULES=<file> keeps them
         let started = std::time::Instant::now();
         let (json, n) = content_rules(&rt).unwrap();

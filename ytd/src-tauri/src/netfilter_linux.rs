@@ -142,12 +142,35 @@ unsafe fn remove_others(store: *mut ffi::WebKitUserContentFilterStore, keep: &CS
     ffi::webkit_user_content_filter_store_fetch_identifiers(store, ptr::null_mut(), Some(fetched), Box::into_raw(c) as _);
 }
 
+/// Generic hiding: cosmetic.js posts the page's class names and ids to the `ytdCosmetic` script
+/// message handler; the answer is evaluated in the page. Must be registered before the first
+/// page, which looks for the handler when it starts. (wry listens to every script message for
+/// Tauri's IPC: Tauri logs these as invalid IPC calls in the page's console.)
+fn listen(view: &webkit2gtk::WebView, webview: Webview, adblock: Arc<Adblock>) {
+    use javascriptcore::ValueExt;
+    use webkit2gtk::{UserContentManagerExt, WebViewExt};
+    let Some(manager) = view.user_content_manager() else { return };
+    if !manager.register_script_message_handler("ytdCosmetic") {
+        eprintln!("ad blocking: no message handler");
+        return;
+    }
+    manager.connect_script_message_received(Some("ytdCosmetic"), move |_, result| {
+        let Some(value) = result.js_value() else { return };
+        // a JSON string: the page cannot be asked for its URL from here (main thread)
+        if let Some(js) = adblock.class_id_message(&value.to_str(), None) {
+            let _ = webview.eval(js);
+        }
+    });
+}
+
 /// Add the ad-block content rules to this webview (made at `about:blank`), then open `url`.
 pub fn attach(webview: &Webview, adblock: Arc<Adblock>, url: Url) {
     let filter = adblock.content_filter();
     let fallback = url.clone();
+    let handle = webview.clone();
     let result = webview.with_webview(move |platform| unsafe {
         let view = platform.inner();
+        listen(&view, handle, adblock);
         let raw = view.as_ptr();
         let Ok(curl) = CString::new(url.as_str()) else { return };
         let Some(filter) = filter else {

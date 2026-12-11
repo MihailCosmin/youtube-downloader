@@ -62,9 +62,15 @@ Ads are blocked with adblock-rust, the engine inside Brave (`src-tauri/src/adblo
   day; the compiled engine is kept in `<app data>/adblock/` so a start needs no network. Settings, Browse:
   on/off and "Update lists now".
 * Requests: on Windows every request of the webview goes through WebView2's WebResourceRequested
-  (`netfilter_win.rs`). Linux has no such hook yet (youtube-downloader-N9).
+  (`netfilter_win.rs`). WebKitGTK has no such hook: on Linux the network rules become WebKit content
+  rules (`netfilter_linux.rs`).
 * YouTube's video ads are not blockable by URL: uBlock Origin's scriptlets (json-prune, set-constant, ...)
   run in every frame before the page's scripts, with the hiding rules of the YouTube hosts.
+* Cosmetic filters run in the page through `src-tauri/adblock/cosmetic.js`: the hosts' hiding CSS,
+  procedural filters (`:has-text`, `:upward`, `:xpath`, `:matches-css`, `:remove()`, `:remove-attr()` ...)
+  and generic hiding: the page sends the class names and ids it shows to the app (WebView2 web messages,
+  a WebKit script message handler on Linux), which answers with EasyList's and uBO's generic rules for them.
+  Tested by `tests/cosmetic.test.ts` (jsdom) and the Rust unit tests.
 * The scriptlets come from `src-tauri/adblock/ubo-resources.json` (uBlock Origin, GPL-3.0), built by
   `npm run adblock-resources` from uBO's latest release. The app ships it and also reads the newest copy
   from this repository's `main` each day: run the script and commit the file when uBO publishes new

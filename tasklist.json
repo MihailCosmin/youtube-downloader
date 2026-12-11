@@ -229,7 +229,7 @@
       "model": "sonnet",
       "effort": "medium",
       "short": "ytd: build and start the app on Linux (.deb, AppImage)",
-      "details": "Continues N3. Asked through wb helper (requests Hh8q27v and Hh8w8wr). Raspberry Pi arm64 on 10.12.2026: npm ci, binaries, 8/8 tests and svelte-check pass; tauri build not run there (no sudo for the GTK -dev packages). Waiting for the x86_64 machine 'ubuntu'. Since N5 (0.2.0): also check that the app finds an update on Linux, and ship the AppImage and .deb with: npm run release -- --add <file> on the Windows machine that holds the signing key. 11.12.2026: build, start, bundled-tool and updater checks of commit cf36eba asked from the ubuntu helper (request Hise6rt); waiting for its reply. Reply Hise6rt: npm test 10/12, check clean, tauri build blocked on missing GTK dev packages; the user installs them on ubuntu. Rerun asked: Hisjdj9. Reply Hisjdj9: npm test 12/12 on x86_64 Linux with PATH=src-tauri/binaries; tauri build still not run, libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf missing on ubuntu. Waiting for the user to run sudo apt install there; then resend steps 1-4 of Hise6rt. Also for N9 (11.12.2026): once the -dev packages are in, run in ytd/src-tauri cargo clippy --all-targets -- -D warnings and cargo test --lib adblock on Linux (netfilter_linux.rs was never compiled), start the app, open Browse on a YouTube video: no ad, stderr has no \"ad blocking:\" error, <app data>/adblock/webkit holds the compiled ytd-* rules, a second start loads them without compiling.",
+      "details": "Continues N3. Asked through wb helper (requests Hh8q27v and Hh8w8wr). Raspberry Pi arm64 on 10.12.2026: npm ci, binaries, 8/8 tests and svelte-check pass; tauri build not run there (no sudo for the GTK -dev packages). Waiting for the x86_64 machine 'ubuntu'. Since N5 (0.2.0): also check that the app finds an update on Linux, and ship the AppImage and .deb with: npm run release -- --add <file> on the Windows machine that holds the signing key. 11.12.2026: build, start, bundled-tool and updater checks of commit cf36eba asked from the ubuntu helper (request Hise6rt); waiting for its reply. Reply Hise6rt: npm test 10/12, check clean, tauri build blocked on missing GTK dev packages; the user installs them on ubuntu. Rerun asked: Hisjdj9. Reply Hisjdj9: npm test 12/12 on x86_64 Linux with PATH=src-tauri/binaries; tauri build still not run, libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf missing on ubuntu. Waiting for the user to run sudo apt install there; then resend steps 1-4 of Hise6rt. Also for N9 (11.12.2026): once the -dev packages are in, run in ytd/src-tauri cargo clippy --all-targets -- -D warnings and cargo test --lib adblock on Linux (netfilter_linux.rs was never compiled), start the app, open Browse on a YouTube video: no ad, stderr has no \"ad blocking:\" error, <app data>/adblock/webkit holds the compiled ytd-* rules, a second start loads them without compiling. Also for N10 (11.12.2026): the Linux build must compile netfilter_linux.rs listen() (ytdCosmetic script message handler, crate javascriptcore-rs 2); in the running app open a page with EasyList ad ids (e.g. a div id=ad_unit) and check it is hidden, and that the page console shows only Tauri invalid-IPC lines for these messages.",
       "depends_on": [
         "youtube-downloader-N3"
       ],
@@ -271,12 +271,12 @@
     {
       "id": "youtube-downloader-N10",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "opus",
       "effort": "high",
       "short": "ytd Browse: procedural cosmetic filters and generic class/id hiding of adblock-rust",
-      "details": "Continues youtube-downloader-N8. adblock.rs applies hostname hiding rules and the CSS-expressible procedural/action filters (ProceduralOrActionFilter::as_css), and all scriptlets. Not done: procedural operators (:has-text, :upward, :xpath, :matches-css, :remove(), :remove-attr()) need an in-page engine like Brave's cosmetic content script, and generic hiding rules need the page's classes and ids sent to Engine::hidden_class_id_selectors, which needs a channel from the remote page to the backend (no Tauri IPC for remote origins: e.g. WebView2 WebMessageReceived on Windows). YouTube's video ads are already handled by scriptlets and network rules; this mostly matters for other sites and YouTube's in-feed ads that only procedural rules catch.",
+      "details": "Continues youtube-downloader-N8. adblock.rs applies hostname hiding rules and the CSS-expressible procedural/action filters (ProceduralOrActionFilter::as_css), and all scriptlets. Not done: procedural operators (:has-text, :upward, :xpath, :matches-css, :remove(), :remove-attr()) need an in-page engine like Brave's cosmetic content script, and generic hiding rules need the page's classes and ids sent to Engine::hidden_class_id_selectors, which needs a channel from the remote page to the backend (no Tauri IPC for remote origins: e.g. WebView2 WebMessageReceived on Windows). YouTube's video ads are already handled by scriptlets and network rules; this mostly matters for other sites and YouTube's in-feed ads that only procedural rules catch. Done 11.12.2026: built. ytd/src-tauri/adblock/cosmetic.js (new, first init script in every frame, window.__ytdCosmetic): host CSS one rule at a time in a <style> that is put back when the page removes it; procedural engine for adblock-rust ProceduralOrActionFilter JSON (css-selector chains with combinators, has-text, min-text-length, matches-attr, matches-css(-before/-after), matches-path, upward, xpath; actions hide/style via data-ytd-style, remove, remove-attr, remove-class), rerun on DOM changes; generic hiding: the top frame sends new class names and ids (MutationObserver, 100 ms batches, max 1000 each) as a JSON string, the app answers hide(selectors) from Engine::hidden_class_id_selectors with the page exceptions, or generic(false) on $generichide. adblock.rs: procedural filters that are not plain CSS go to the page (init scripts for YouTube hosts, page_script for others), class_id_message() with a per-URL exception cache, adblock feature css-validation (without it adblock-rust kept :has-text/:upward rules as invalid plain CSS: they never worked), ENGINE_FORMAT 2 in meta.json so engines saved before compile again. netfilter_win.rs: WebMessageReceived handler, answer by ExecuteScript (messages must be strings: wry handler fails on objects and WebView2 then skips later handlers). netfilter_linux.rs: ytdCosmetic script message handler (javascriptcore-rs 2, the version wry uses), answer by eval. Verified: 11 Rust unit tests (2 new: procedural filters reach the page, generic class/id answers with exceptions/generichide/off), online test with the real lists (167,598 rules, 2.7 s debug compile, www.youtube.com 2 procedural filters, #ad_unit generic rule), tests/cosmetic.test.ts 6 jsdom tests (jsdom + @types/jsdom dev dependencies), vitest 22/22, svelte-check and clippy -D warnings clean. Real app on Windows via CDP: test page served at https://ytd-n10.example.org/: #ad_unit, .sponsored-post and 4 of 10 late-added ad classes hidden through the message channel, normal content shown; has-text, upward, xpath, matches-css, remove, remove-attr work in WebView2; YouTube loads with the engine. Not done: netfilter_linux.rs listen() never compiled (no GTK -dev packages; added to youtube-downloader-N7). Found: youtube-downloader-N11 (top-level navigations checked as third-party frames).",
       "depends_on": [
         "youtube-downloader-N8"
       ],
@@ -284,7 +284,7 @@
         "ytd/src-tauri/src/adblock.rs",
         "ytd/src-tauri/src/browse.rs"
       ],
-      "done": null
+      "done": "2026-12-11T15:30:09"
     },
     {
       "id": "youtube-downloader-H1",
@@ -293,6 +293,21 @@
       "group": "",
       "short": "Sign in to YouTube in ytd's Browse tab; say if Google accepts it and it stays after a restart",
       "details": "Needs your Google account, so Claude cannot test it (N8). Google refuses sign-in in some embedded browsers; ytd's Browse tab is WebView2 (Edge). Steps: build or run ytd from main (npm run tauri dev in ytd/), open Browse, answer YouTube's cookie dialog, Sign in, then quit and start the app again: you should still be signed in. Write the result in this task's answer (works / Google says the browser is not secure / logged out after restart).",
+      "done": null
+    },
+    {
+      "id": "youtube-downloader-N11",
+      "section": "rework",
+      "status": "todo",
+      "group": "",
+      "model": "opus",
+      "effort": "medium",
+      "short": "ytd Browse: a typed or linked address is checked as a third-party frame of the page before",
+      "details": "Found in youtube-downloader-N10 (11.12.2026). netfilter_win.rs checks every DOCUMENT request as a 'subdocument' with the current page as source, so a top-level navigation (address bar, link, browse_go open) is matched as a third party of the page before it: uBO's LAN rules ( on 127.0.0.1 / local addresses) answer 403 and WebView2 shows 'Access to 127.0.0.1 was denied, HTTP ERROR 403' (seen when opening http://127.0.0.1:<port>/ from YouTube, also via about:blank), and any -party/ rule can stop a page the user asked for. Fix: tell main-frame navigations apart (NavigationStarting/FrameNavigationStarting, or ICoreWebView2WebResourceRequestedEventArgs2 / the request's frame), check them as 'document' with the target itself as source, keep 'subdocument' for iframes; unit test in adblock.rs plus a check in the real app (open a LAN address and a normal site from YouTube). Linux content rules: check the same with load-type document there (N7).",
+      "touches": [
+        "ytd/src-tauri/src/netfilter_win.rs",
+        "ytd/src-tauri/src/adblock.rs"
+      ],
       "done": null
     }
   ]

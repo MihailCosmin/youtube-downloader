@@ -12,8 +12,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 # Brave's ad-block engine (MPL-2.0); without "single-thread" it is Send + Sync; "content-blocking"
-# converts the lists to WebKit content rules (Linux network blocking, tested on every OS)
-adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "content-blocking"] }
+# converts the lists to WebKit content rules (Linux network blocking, tested on every OS);
+# "css-validation" parses procedural cosmetic filters (:has-text, :upward ...), as in Brave
+adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "content-blocking", "css-validation"] }
 base64 = "0.23"
 # the versions the updater plugin already uses (TLS with ring)
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
@@ -38,6 +39,8 @@ windows = { version = "0.62", features = ["Win32_UI_Shell", "Win32_System_Com"] 
 # the WebKitGTK content filter of the Browse tab: the version and features tauri uses
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = { version = "3", features = ["v2_40"] }
+# the messages of the Browse tab's cosmetic script: the version wry uses
+javascriptcore-rs = { version = "2", features = ["v2_28"] }
 
 [profile.release]
 strip = true

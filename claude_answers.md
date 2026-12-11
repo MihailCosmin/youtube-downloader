@@ -1,3 +1,27 @@
+-------------------- 11.12.2026 15:29 start -----------------------------
+The ad-blocking rules for ytd's Browse tab on Linux work in real WebKitGTK. The Linux part of the app code still hasn't been compiled or run, because the ubuntu machine is missing the GTK development packages.
+
+**What the ubuntu helper checked** (WebKitGTK 2.52.6; full log in scratchpad note mxj0vxzkf233360b):
+- **Rules accepted:** WebKit compiled all 118,135 rules in 7.6 s, peaking at 464 MB of memory. A new list set compiles once after each daily list update; later starts only load the compiled rules.
+- **Ads blocked:** with the rules, all 7 ad addresses tested were blocked (doubleclick, googlesyndication, googletagservices, YouTube's pagead and stats/ads). Without the rules, all 7 loaded.
+- **Normal pages unaffected:** normal YouTube addresses still loaded with the rules on.
+
+**What was built** (commits 1409c85 and 58130d5):
+- **Converting the lists:** on Linux, `adblock.rs` turns the network filters into WebKit's own blocking rules at each list update, using adblock-rust's converter (the one Brave uses for WebKit on iOS).
+  - Redirect rules are left out: blocking them outright would break video players that need them.
+  - Cosmetic rules and scriptlets stay as scripts, as on Windows.
+- **Loading them:** the new `netfilter_linux.rs` adds the compiled rules to the Browse tab, which opens YouTube only once they are in place.
+- **Check script:** `ytd/scripts/webkit-content-rules-check.py` tests the rules in real WebKitGTK.
+
+On Windows, the 8 ad-block unit tests pass (2 of them new) and clippy reports no warnings.
+
+N9 is marked done (commit 6578368, pushed). The Linux build and a run of the Browse tab with these rules are now listed in youtube-downloader-N7, which already waits for the same packages. I deleted the rule files from `D:\ClaudeData\youtube-downloader\N9` and the scratchpad note I had added.
+
+Have you installed the packages on ubuntu yet (`sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf`)? Once you have, shall I send the helper the N7 build and the Browse-tab check?
+
+No background process, next task can be sent
+-------------------- 11.12.2026 15:29 end -------------------------------
+
 -------------------- 11.12.2026 15:27 start -----------------------------
 N9 isn't verified on Linux yet: the code is written and pushed, but it hasn't been built or run there. I've sent the Linux check to the "ubuntu" helper (request Hj0ssmw) and I'm waiting for the reply before I finish the task.
 

@@ -1,12 +1,13 @@
 //! Windows: every request of the Browse webview goes through WebView2's WebResourceRequested
-//! event and is blocked, redirected or let through by the ad-block engine.
+//! event and is blocked, redirected or let through by the ad-block engine. The page's cosmetic
+//! script sends its class names and ids through WebMessageReceived (generic hiding rules).
 
 use std::sync::Arc;
 
 use base64::Engine as _;
 use tauri::Webview;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
-use webview2_com::{take_pwstr, WebResourceRequestedEventHandler};
+use webview2_com::{take_pwstr, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler};
 use windows::core::{Interface, HSTRING, PWSTR};
 use windows::Win32::UI::Shell::SHCreateMemStream;
 
@@ -61,6 +62,7 @@ unsafe fn respond(
 
 /// Send every request of this webview to the engine.
 pub fn attach(webview: &Webview, adblock: Arc<Adblock>) {
+    let cosmetic = adblock.clone();
     let result = webview.with_webview(move |platform| unsafe {
         let env = platform.environment();
         let Ok(core) = platform.controller().CoreWebView2() else { return };
@@ -105,6 +107,27 @@ pub fn attach(webview: &Webview, adblock: Arc<Adblock>) {
         let mut token = 0i64;
         if let Err(e) = core.add_WebResourceRequested(&handler, &mut token) {
             eprintln!("ad blocking: no request handler: {e}");
+        }
+
+        // generic hiding: cosmetic.js posts the page's class names and ids as a JSON string. Not as
+        // an object: wry's handler (Tauri's IPC), called first, fails on one and WebView2 then calls
+        // no other handler. Tauri logs these strings as invalid IPC calls in the page's console.
+        let messages = WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
+            let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+            let mut json = PWSTR::null();
+            args.WebMessageAsJson(&mut json)?;
+            let json = take_pwstr(json);
+            let mut source = PWSTR::null();
+            args.Source(&mut source)?;
+            let source = take_pwstr(source);
+            if let Some(js) = cosmetic.class_id_message(&json, Some(&source)) {
+                sender.ExecuteScript(&HSTRING::from(js), None)?;
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        if let Err(e) = core.add_WebMessageReceived(&messages, &mut token) {
+            eprintln!("ad blocking: no message handler: {e}");
         }
     });
     if let Err(e) = result {
