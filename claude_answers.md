@@ -1,3 +1,18 @@
+-------------------- 11.12.2026 11:30 start -----------------------------
+Committed and pushed; writing the summary now.
+
+ytd now has a language setting (Settings → App → Language): System (default), English, Română, Deutsch, Français, Español, Italiano. It covers the screens, messages and tray menu, and applies without a restart. Pushed as `7140f39`, with the reply log in `cf36eba`.
+
+- **Checked:** `svelte-check` is clean and 12/12 tests pass. A Windows test build switched through all six languages and started again in the saved one.
+- **Not checked:** no native speaker has reviewed the translations, and I did not look at the tray menu labels on screen.
+- **Still English:** yt-dlp's own texts (expert options, most errors) and the browser extension's right-click menu.
+- **Your installed ytd** does not have the setting yet. It stays 0.2.0 until you install a new build or update from a release.
+
+Shall I publish ytd 0.2.0 now, with the languages included? No release exists yet, and it would replace the old Python app's v0.0.3 as "Latest". I recommend yes. I can also translate the extension menu if you want that.
+
+No background process, next task can be sent
+-------------------- 11.12.2026 11:30 end -------------------------------
+
 -------------------- 11.12.2026 11:27 start -----------------------------
 The ytd build with the new language setting is still compiling the Rust part (past 10 minutes). Type check is clean and 12/12 tests pass. When the build finishes I'll check the language switching in the running app, then commit and push.
 
