@@ -188,16 +188,16 @@
     {
       "id": "youtube-downloader-N4",
       "section": "validation",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "sonnet",
       "effort": "medium",
       "short": "ytd: check tray, hotkey, drag-and-drop, copied-link banner, ytdl:// and extension",
-      "details": "Not exercised in N3 (needs real mouse, clipboard and an installed app): install ytd_0.1.0_x64-setup.exe, then tray menu, Ctrl+Shift+Y, dropping a link on the window, the copied-link banner, close to tray, 'ytd <url> -p audio-mp3-320' into the running app, a ytdl:// link, the browser extension in ytd/extension, a subscription check, config import/export, pause/resume of a large video.",
+      "details": "Not exercised in N3 (needs real mouse, clipboard and an installed app): install ytd_0.1.0_x64-setup.exe, then tray menu, Ctrl+Shift+Y, dropping a link on the window, the copied-link banner, close to tray, 'ytd <url> -p audio-mp3-320' into the running app, a ytdl:// link, the browser extension in ytd/extension, a subscription check, config import/export, pause/resume of a large video. Done 11.12.2026: checked on Windows with the installed NSIS build and a local HTTP server: command line into the running app (-p audio-mp3-320), ytdl:// link (running app and cold start), copied-link banner, hotkey, close to tray (on: hides; off: quits), tray left click / Show / Download from clipboard / Quit, link drag-and-drop from another window, subscription (Check now and the check at start), expert config import and export round-trip, pause/resume of a 91 MB download (resumed with a Range request, byte-identical), extension in Edge (right click link, Download audio (MP3), 'Open ytd' prompt, MP3 saved). Bug fixed: feeds whose entries have no id (RSS, podcasts) never got new items (ytd/src/lib/engine/probe.ts, test in tests/units.test.ts); installer rebuilt and reinstalled, 9/9 tests, svelte-check clean. Not checked: the extension in Firefox.",
       "depends_on": [
         "youtube-downloader-N3"
       ],
-      "done": null
+      "done": "2026-12-11T09:39:47"
     },
     {
       "id": "youtube-downloader-N5",

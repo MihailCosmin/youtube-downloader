@@ -5,6 +5,7 @@ import { exportConfig, importConfig } from '../src/lib/engine/config';
 import { parseHelp } from '../src/lib/engine/helpParser';
 import { parseLaunchArgs } from '../src/lib/engine/launch';
 import { BUILTIN_PRESETS, defaultSettings } from '../src/lib/engine/presets';
+import { parseProbe } from '../src/lib/engine/probe';
 import { ProgressParser } from '../src/lib/engine/progress';
 import { selectByQuery } from '../src/lib/engine/ranges';
 import { shellSplit } from '../src/lib/engine/shell';
@@ -32,6 +33,13 @@ describe('arguments', () => {
     expect(parseLaunchArgs(['-p', 'audio-m4a', 'https://a.example/1'])).toEqual({ urls: ['https://a.example/1'], preset: 'audio-m4a' });
     expect(parseLaunchArgs(['ytdl://download?url=https%3A%2F%2Fa.example%2Fv%3Fx%3D1&preset=archive']))
       .toEqual({ urls: ['https://a.example/v?x=1'], preset: 'archive' });
+  });
+});
+
+describe('probe', () => {
+  it('tells feed items without an id apart', () => {
+    const r = parseProbe({ _type: 'playlist', entries: [{ url: 'http://x/a.mp3', title: 'a' }, { url: 'http://x/b.mp3' }] }, 'http://x/feed');
+    expect(r.entries.map(e => e.id)).toEqual(['http://x/a.mp3', 'http://x/b.mp3']);
   });
 });
 

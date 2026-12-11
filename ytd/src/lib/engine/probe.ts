@@ -29,7 +29,8 @@ export function parseProbe(json: any, url: string): ProbeResult {
   if (json._type === 'playlist' || Array.isArray(json.entries)) {
     const raw: any[] = (json.entries ?? []).filter(Boolean);
     const entries: ProbeEntry[] = raw.map((e, i) => ({
-      id: str(e.id), url: str(e.url) || str(e.webpage_url), title: str(e.title) || str(e.id),
+      // feed items (RSS, podcasts) have no id: the link stands for it, or all look "already seen"
+      id: str(e.id) || str(e.url) || str(e.webpage_url), url: str(e.url) || str(e.webpage_url), title: str(e.title) || str(e.id),
       duration: numOrNull(e.duration), thumbnail: bestThumb(e),
       uploader: str(e.uploader) || str(e.channel), index: i + 1
     }));
