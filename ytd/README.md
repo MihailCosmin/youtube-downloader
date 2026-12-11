@@ -34,8 +34,14 @@ The app updates itself from the latest GitHub release: at start and once a day i
    and a `gh` login. It builds and signs the Windows installer and the Linux `.deb`, `.rpm` and
    `.AppImage`, and publishes them with `latest.json` as the latest release `ytd-v<version>`.
    `-- --dry-run` publishes nothing, `-- --no-linux` builds the Windows installer only.
-3. On Windows the Linux packages are built in WSL (`-- --wsl <name>`, default `Ubuntu`) by
-   `scripts/build-linux.sh`, in a clean checkout of HEAD in `~/ytd-build` there. WSL needs, once:
+3. On Windows the Linux packages are built in WSL by `scripts/build-linux.sh`, in a clean checkout
+   of HEAD in each distribution's `~/ytd-build`. A package runs only on Linux with the build
+   system's glibc and WebKitGTK or newer, so every Ubuntu release gets its own
+   `ytd_<version>_ubuntu<release>_amd64.deb`; the first, oldest distribution also builds the `.rpm`
+   and `.AppImage`, and `latest.json` points the updater at its packages. Distributions:
+   `-- --wsl <name> --wsl <name> ...`, oldest first, default `Ubuntu-22.04 Ubuntu-24.04 Ubuntu`
+   (26.04). Set up each once: `wsl --install -d Ubuntu-24.04 --location D:\WSL\Ubuntu-24.04 --no-launch`,
+   a default user, and in it
    Rust (`curl -sSf https://sh.rustup.rs | sh -s -- -y`), Node.js 22 (on PATH or in `~/.local/node`)
    and `sudo apt-get install -y build-essential curl wget file unzip xz-utils patchelf pkg-config
    libssl-dev libxdo-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev`.

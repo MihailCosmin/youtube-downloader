@@ -4,7 +4,10 @@
 # Windows; it also runs on any Ubuntu/Debian machine.
 #
 #   build-linux.sh --check                              are the tools and libraries there?
-#   build-linux.sh <repo> <commit> <out dir> <key file>
+#   build-linux.sh <repo> <commit> <out dir> <key file> [bundles]
+#
+# [bundles] defaults to deb,rpm,appimage. The .deb is named for the system it was built on
+# (ytd_<version>_ubuntu22.04_amd64.deb): it needs that system's glibc and WebKitGTK or newer.
 #
 # <repo> is a git repository to fetch <commit> from (the Windows checkout under /mnt/c works).
 # The build happens in ~/ytd-build, never in the Windows checkout: its src-tauri/binaries
@@ -41,8 +44,9 @@ if [ "${1:-}" = "--check" ]; then
   exit 0
 fi
 
-[ $# -eq 4 ] || { echo "usage: $0 <repo> <commit> <out dir> <key file>" >&2; exit 2; }
-repo=$1 commit=$2 out=$3 key=$4
+[ $# -ge 4 ] || { echo "usage: $0 <repo> <commit> <out dir> <key file> [bundles]" >&2; exit 2; }
+repo=$1 commit=$2 out=$3 key=$4 bundles=${5:-deb,rpm,appimage}
+distro=$(. /etc/os-release && echo "$ID$VERSION_ID")
 check
 
 src="$HOME/ytd-build"
@@ -52,7 +56,7 @@ git -C "$src" checkout -q --force --detach FETCH_HEAD
 git -C "$src" clean -q -fdx -e ytd/node_modules -e ytd/src-tauri/target -e ytd/src-tauri/binaries
 cd "$src/ytd"
 version=$(node -p "require('./package.json').version")
-echo "Linux build: ytd $version at $(git rev-parse --short HEAD)"
+echo "Linux build: ytd $version at $(git rev-parse --short HEAD) on $distro ($bundles)"
 
 npm ci --no-audit --no-fund
 npm run binaries
@@ -62,7 +66,7 @@ TAURI_SIGNING_PRIVATE_KEY=$(cat "$key")
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}"
 bundle=src-tauri/target/release/bundle
 rm -rf "$bundle"
-node node_modules/@tauri-apps/cli/tauri.js build --bundles deb,rpm,appimage \
+node node_modules/@tauri-apps/cli/tauri.js build --bundles "$bundles" \
   --config '{"bundle":{"createUpdaterArtifacts":true}}'
 
 mkdir -p "$out"
@@ -70,8 +74,12 @@ n=0
 for f in "$bundle"/deb/*"$version"*.deb "$bundle"/rpm/*"$version"*.rpm "$bundle"/appimage/*"$version"*.AppImage; do
   [ -f "$f" ] || continue
   [ -f "$f.sig" ] || { echo "no signature for $f" >&2; exit 1; }
-  cp "$f" "$f.sig" "$out/"
-  echo "Linux build: $(basename "$f")"
+  name=$(basename "$f")
+  case $name in *.deb) name="${name/_${version}_/_${version}_${distro}_}" ;; esac
+  cp "$f" "$out/$name"
+  cp "$f.sig" "$out/$name.sig"
+  echo "Linux build: $name"
   n=$((n + 1))
 done
-[ "$n" -eq 3 ] || { echo "Linux build: expected 3 packages, got $n" >&2; exit 1; }
+expected=$(echo "$bundles" | tr , '\n' | wc -l)
+[ "$n" -eq "$expected" ] || { echo "Linux build: expected $expected packages, got $n" >&2; exit 1; }

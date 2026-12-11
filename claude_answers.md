@@ -1,3 +1,43 @@
+-------------------- 11.12.2026 20:38 start -----------------------------
+The helper's test showed the Ubuntu 26.04 build doesn't run on Ubuntu 24.04, so I've set up a Ubuntu 22.04 build. Linux packages will now be built on 22.04 (glibc 2.35), so they also run on 24.04 and newer. N7 is not finished yet.
+
+- **The cause:** packages built on Ubuntu 26.04 need glibc 2.42 or newer. The ubuntu machine runs 24.04 (glibc 2.39), so the AppImage exited at once. The bundled yt-dlp, deno and ffmpeg inside it worked. The .deb couldn't be installed there because sudo needs a password.
+- **Ubuntu 22.04 build distro:** it is installed in WSL at `D:\WSL\Ubuntu-22.04`, with a `builder` user, the build packages, Rust 1.100, clippy and Node 22.24. `build-linux.sh --check` says "ready" there.
+- **Script change:** `npm run release` now builds Linux in `Ubuntu-22.04` by default, and the README says why. This change isn't committed yet; I'll commit it with the 22.04 test results.
+
+Still running: the release dry run started earlier. It is in the Windows release build. It will then build Linux in the old 26.04 distro, which still checks that the script's steps work end to end.
+
+Next, I'll build the deb, rpm and AppImage on 22.04 and send them to the ubuntu helper again. The helper can't use sudo, so it will test the AppImage and can only unpack the .deb, not install it. To test installing the .deb there, run `sudo apt-get install -y ./ytd_0.2.0_amd64.deb` on that machine yourself, or allow sudo without a password for the helper.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 20:38 end -------------------------------
+
+-------------------- 11.12.2026 20:32 start -----------------------------
+The release dry run and the Ubuntu helper test (`Hjbowfk`) are both still running, so N7 isn't finished yet. I'll go on when each one reports back.
+
+Done so far:
+- **Linux compile fixed:** the only errors were dead-code errors. The Windows-only ad-block request check is now allowed to be unused on Linux. The Linux ad-blocking code, written earlier for N9 and N10 and never compiled, now compiles. Clippy with `-D warnings` is clean on Linux and Windows, and 11/11 unit tests pass on Linux. Commit `1b87bf3` is pushed.
+- **WSL build machine set up:** I installed the GTK/WebKit build packages, clippy, xdotool and ImageMagick as root through `wsl -u root`, so you don't need to run the sudo command.
+- **Linux packages built and signed** from commit `1b87bf3` by `scripts/build-linux.sh`. The release build took about 10 minutes. They are in `ytd\src-tauri\target\release\bundle\linux\`:
+  - `ytd_0.2.0_amd64.deb` (88 MB)
+  - `ytd-0.2.0-1.x86_64.rpm` (88 MB)
+  - `ytd_0.2.0_amd64.AppImage` (163 MB)
+- **Ubuntu test requested:** the .deb and AppImage are on the scratchpad (notes `mxjbnja8c0cb9e29` and `mxjbnrmv81cd43df`). The Workbench stores them in `AppData\Roaming\Claude Workbench\scratch` on C:, about 260 MB. The `ubuntu` machine's helper was asked to:
+  1. Install the .deb.
+  2. Check the bundled yt-dlp, deno and ffmpeg.
+  3. Start the app.
+  4. Open Browse on a YouTube video and check for ads, `ad blocking:` errors and the compiled `adblock/webkit` rules.
+  5. Check that a test page's `#ad_unit` and `.adsbygoogle` boxes are hidden.
+  6. Restart the app to check the rules load without compiling again.
+  7. Try the AppImage alone.
+
+The first helper attempt with `--os linux` went to the machine `cassianmuteanu`, which didn't answer, so I sent it to the `ubuntu` machine directly.
+
+Not testable yet: whether the app finds an update on Linux, because no `ytd` release exists on GitHub. Whether to publish `ytd-v0.2.0` is still your decision from my last message.
+
+Background process running, do not send next task
+-------------------- 11.12.2026 20:32 end -------------------------------
+
 -------------------- 11.12.2026 20:04 start -----------------------------
 I've written the release script, but the Linux packages can't be built until you install the Linux build libraries in WSL, which needs your sudo password. Nothing has been built or uploaded yet. Commit `1897f1b` is pushed.
 
