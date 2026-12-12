@@ -124,5 +124,7 @@ export async function start() {
   lookForUpdate();
   setInterval(lookForUpdate, 24 * 3600_000);
   void app.checkDueSubscriptions();
+  // so the Expert tab has the option list when it is opened; kept on disk after the first time
+  void app.schema().catch(e => console.warn(e));
   setInterval(() => void app.checkDueSubscriptions(), 5 * 60_000);
 }

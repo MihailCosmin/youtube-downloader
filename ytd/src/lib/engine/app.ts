@@ -206,21 +206,35 @@ export class App {
   // ---- expert mode ----
   /** The option list of the installed yt-dlp (read once per run, again after an update). */
   schema(): Promise<OptionSchema> {
-    this.schemaPromise ??= (async () => {
-      const [help, version] = await Promise.all([
-        backend().run('yt-dlp', ['--ignore-config', '--help']),
-        backend().run('yt-dlp', ['--version'])
-      ]);
-      if (help.code !== 0) throw new Error(help.stderr || t('err.help'));
-      return parseHelp(help.stdout, version.stdout.trim());
-    })();
+    this.schemaPromise ??= this.readSchema();
     this.schemaPromise.catch(() => { this.schemaPromise = null; });
     return this.schemaPromise;
+  }
+
+  /** Running yt-dlp takes seconds (it unpacks itself first), so its answer is kept until the program changes. */
+  private async readSchema(): Promise<OptionSchema> {
+    const b = backend();
+    const stamp = await b.toolStamp('yt-dlp').catch(() => '');
+    if (stamp) {
+      try {
+        const kept = JSON.parse((await b.readState('schema.json')) ?? 'null');
+        if (kept?.stamp === stamp) return parseHelp(kept.help, kept.version);
+      } catch { /* damaged: read it again */ }
+    }
+    const [help, version] = await Promise.all([
+      b.run('yt-dlp', ['--ignore-config', '--help']),
+      b.run('yt-dlp', ['--version'])
+    ]);
+    if (help.code !== 0) throw new Error(help.stderr || t('err.help'));
+    const kept = { stamp, help: help.stdout, version: version.stdout.trim() };
+    if (stamp) await b.writeState('schema.json', JSON.stringify(kept)).catch(() => {});
+    return parseHelp(kept.help, kept.version);
   }
 
   async updateYtdlp(): Promise<string> {
     const r = await backend().run('yt-dlp', ['--update-to', this.settings.channel]);
     this.schemaPromise = null;
+    void this.schema().catch(() => {});
     return (r.stdout + r.stderr).trim();
   }
 }

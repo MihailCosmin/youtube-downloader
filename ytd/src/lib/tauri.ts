@@ -21,6 +21,7 @@ export function tauriBackend(overrides: () => Partial<Record<Tool, string>>): Ba
     },
     kill: id => invoke('engine_kill', { id }),
     run: (tool, args) => invoke<RunResult>('engine_run', { tool, path: path(tool), args }),
+    toolStamp: tool => invoke<string>('tool_stamp', { tool, path: path(tool) }),
     readState: name => invoke<string | null>('state_read', { name }),
     writeState: (name, content) => invoke('state_write', { name, content }),
     defaultFolder: () => invoke<string>('default_folder'),

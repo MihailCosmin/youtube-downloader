@@ -313,17 +313,17 @@
     {
       "id": "youtube-downloader-N12",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "sonnet",
       "effort": "medium",
       "short": "ytd Linux: Expert tab waits ~60 s on 'Reading the options of yt-dlp'",
-      "details": "Found in youtube-downloader-N7 (helper Hjdbtfc, Ubuntu 24.04, .deb): the Expert tab shows 'Reading the options of yt-dlp...' for about 60 s. Probably the bundled PyInstaller one-file yt-dlp_linux unpacking itself on every run (yt-dlp --help). Measure time yt-dlp_linux --help on Linux and yt-dlp.exe --help on Windows; fix by caching the parsed options, reading them once in the background at start, or shipping the zipapp yt-dlp where python3 exists. Check that downloads are not slowed the same way.",
+      "details": "Found in youtube-downloader-N7 (helper Hjdbtfc, Ubuntu 24.04, .deb): the Expert tab shows 'Reading the options of yt-dlp...' for about 60 s. Probably the bundled PyInstaller one-file yt-dlp_linux unpacking itself on every run (yt-dlp --help). Measure time yt-dlp_linux --help on Linux and yt-dlp.exe --help on Windows; fix by caching the parsed options, reading them once in the background at start, or shipping the zipapp yt-dlp where python3 exists. Check that downloads are not slowed the same way. Done 12.12.2026: the option list is kept in <app data>/schema.json keyed to the yt-dlp program (path, size, time; new command tool_stamp) and read in the background at start and after a yt-dlp update, so the Expert tab no longer waits for yt-dlp; 24/24 tests, svelte-check and clippy clean, schema.json written 14 s after start of a debug build on Windows. Measured --help: WSL Ubuntu 24.04 2.1-2.4 s; Windows one-file yt-dlp.exe 5-10 s (--version 7-9 s), unpacked yt-dlp_win.zip 1.7-3 s, so each download and probe on Windows pays about 5 s for unpacking (asked the user whether to ship the unpacked build). The 60 s seen on the ubuntu machine was not reproduced (timing asked, helper request Hkdfemk). Screen check of the Expert tab not done.",
       "touches": [
         "ytd/src/lib/ui/ExpertView.svelte",
         "ytd/src/lib/engine/*"
       ],
-      "done": null
+      "done": "2026-12-12T13:56:07"
     },
     {
       "id": "youtube-downloader-N13",

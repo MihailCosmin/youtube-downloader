@@ -191,6 +191,20 @@ pub fn engine_run(
     })
 }
 
+/// Path, size and change time of a tool's program: the page keeps what it read from it
+/// (the option list) until this changes.
+#[tauri::command(async)]
+pub fn tool_stamp(app: AppHandle, tool: String, path: Option<String>) -> Result<String, String> {
+    let program = resolve(&app, &tool, path.as_deref())?;
+    let meta = program.metadata().map_err(|e| format!("{}: {e}", program.display()))?;
+    let changed = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis());
+    Ok(format!("{}|{}|{changed}", program.display(), meta.len()))
+}
+
 #[tauri::command(async)]
 pub fn tool_info(app: AppHandle) -> HashMap<&'static str, String> {
     ["yt-dlp", "ffmpeg", "deno"]

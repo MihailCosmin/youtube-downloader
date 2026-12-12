@@ -11,6 +11,8 @@ export interface Backend {
   kill(id: string): Promise<void>;
   /** Run a program to the end and collect its output. */
   run(tool: Tool, args: string[]): Promise<RunResult>;
+  /** Changes when the program behind a tool is replaced. */
+  toolStamp(tool: Tool): Promise<string>;
   readState(name: string): Promise<string | null>;
   writeState(name: string, content: string): Promise<void>;
   /** Folder for downloads when the user has not chosen one. */

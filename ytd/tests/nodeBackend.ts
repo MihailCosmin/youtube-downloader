@@ -43,6 +43,7 @@ export function nodeBackend(dir: string): Backend {
         p.on('close', code => resolve({ code, stdout, stderr }));
       });
     },
+    toolStamp: async () => '',
     readState: async name => read(join(dir, name)),
     writeState: async (name, content) => writeFileSync(join(dir, name), content),
     defaultFolder: async () => join(dir, 'downloads'),

@@ -1,6 +1,8 @@
 import { rmSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { App } from '../src/lib/engine/app';
 import { buildJobArgs, presetArgs } from '../src/lib/engine/args';
+import { setBackend } from '../src/lib/engine/backend';
 import { exportConfig, importConfig } from '../src/lib/engine/config';
 import { parseHelp } from '../src/lib/engine/helpParser';
 import { parseLaunchArgs } from '../src/lib/engine/launch';
@@ -123,5 +125,29 @@ describe('expert mode', () => {
     expect(extra).toBe('--unknown 1');
     expect(importConfig(exportConfig(expert), schema).expert).toEqual(expert);
     rmSync(testDir('units'), { recursive: true, force: true });
+  });
+
+  it('runs yt-dlp for the option list only when the program changed', async () => {
+    const files = new Map<string, string>();
+    let stamp = 'a', runs = 0;
+    setBackend({
+      ...nodeBackend(testDir('schema')),
+      toolStamp: async () => stamp,
+      readState: async name => files.get(name) ?? null,
+      writeState: async (name, content) => { files.set(name, content); },
+      run: async (_tool, args) => {
+        runs++;
+        const stdout = args.includes('--help') ? '  General Options:\n    -h, --help    Print this help\n' : '2026.01.01\n';
+        return { code: 0, stdout, stderr: '' };
+      }
+    });
+    await new App().schema();
+    const again = await new App().schema();
+    expect(runs).toBe(2);
+    expect(again.version).toBe('2026.01.01');
+    stamp = 'b';
+    await new App().schema();
+    expect(runs).toBe(4);
+    rmSync(testDir('schema'), { recursive: true, force: true });
   });
 });

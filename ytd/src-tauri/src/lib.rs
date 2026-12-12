@@ -113,6 +113,7 @@ pub fn run() {
             engine::engine_kill,
             engine::engine_run,
             engine::tool_info,
+            engine::tool_stamp,
             files::state_read,
             files::state_write,
             files::default_folder,
