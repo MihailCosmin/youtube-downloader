@@ -73,9 +73,18 @@ describe('probe', () => {
 });
 
 describe('progress', () => {
+  it('shows the total of all streams from the start, or none', () => {
+    const known = new ProgressParser();
+    known.feed('YTDPLAN|[{"format_id": "395", "filesize": 6000000}, {"format_id": "251", "filesize": 2000000}]');
+    expect(known.feed('YTDP|downloading|4000000|6000000|NA|100|5|NA|NA|395')).toMatchObject({ percent: 49.5, total: 8000000 });
+    const unknown = new ProgressParser();
+    unknown.feed('YTDPLAN|[{"format_id": "395"}, {"format_id": "251"}]');
+    expect(unknown.feed('YTDP|downloading|4000000|6000000|NA|100|5|NA|NA|395')).toMatchObject({ total: null });
+  });
+
   it('combines two streams into one rising percentage', () => {
     const p = new ProgressParser();
-    p.feed('YTDPLAN|["395", "251"]');
+    p.feed('YTDPLAN|[{"format_id": "395", "filesize": 1000000}, {"format_id": "251", "filesize_approx": 1000000}]');
     const a = p.feed('YTDP|downloading|500|1000000|NA|100|5|NA|NA|395')!;
     expect(a.stage).toBe('Downloading 1/2');
     const b = p.feed('YTDP|finished|1000000|1000000|NA|NA|NA|NA|NA|395')!;

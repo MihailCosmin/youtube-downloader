@@ -151,6 +151,8 @@ export interface ProbeFormat {
 }
 
 export interface ProbeEntry {
+  /** a private or deleted video that the playlist still lists */
+  unavailable?: boolean;
   id: string;
   url: string;
   title: string;

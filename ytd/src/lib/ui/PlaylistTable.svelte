@@ -34,6 +34,7 @@
         <span class="dim num">{e.index}</span>
         <img class="thumb" src={e.thumbnail || undefined} alt="" loading="lazy" />
         <span class="grow ellipsis">{e.title}</span>
+        {#if e.unavailable}<span class="bad">{tr('pl.unavailable')}</span>{/if}
         {#if downloaded.has(e.id)}<span class="ok">{tr('pl.downloaded')}</span>{/if}
         <span class="dim">{formatDuration(e.duration)}</span>
       </label>

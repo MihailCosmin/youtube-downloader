@@ -110,7 +110,7 @@ export function buildJobArgs(j: Pick<Job, 'url' | 'preset' | 'folder' | 'templat
     '--no-simulate', '--no-playlist',
     '--progress-template', PROGRESS,
     '--progress-template', 'postprocess:' + M.pp + '%(progress.status)s|%(progress.postprocessor)s',
-    '--print', 'before_dl:' + M.plan + '%(requested_formats.:.format_id)j',
+    '--print', 'before_dl:' + M.plan + '%(requested_formats.:.{format_id,filesize,filesize_approx})j',
     '--print', 'before_dl:' + M.info + '%(id)s|%(duration)s|%(title)s',
     '--print', 'after_move:' + M.file + '%(filepath)s',
     ...(dir ? ['-P', dir] : []),

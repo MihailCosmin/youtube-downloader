@@ -133,6 +133,7 @@ export const STRINGS = {
   'pl.select': ['Select', 'Selectează', 'Auswählen', 'Sélectionner', 'Seleccionar', 'Seleziona'],
   'pl.all': ['All', 'Toate', 'Alle', 'Tout', 'Todos', 'Tutti'],
   'pl.none': ['None', 'Niciunul', 'Keine', 'Aucun', 'Ninguno', 'Nessuno'],
+  'pl.unavailable': ['private or deleted', 'privat sau șters', 'privat oder gelöscht', 'privée ou supprimée', 'privado o eliminado', 'privato o eliminato'],
   'pl.downloaded': ['downloaded', 'descărcat', 'heruntergeladen', 'téléchargé', 'descargado', 'scaricato'],
 
   // queue

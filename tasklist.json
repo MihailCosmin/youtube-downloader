@@ -155,13 +155,13 @@
     {
       "id": "youtube-downloader-N2",
       "section": "validation",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "sonnet",
       "effort": "medium",
       "short": "Run the redesigned UI on a real screen with AutoMonkey and a real YouTube playlist",
-      "details": "Continues youtube-downloader-UI8. UI8 tested the flow with pytest-qt and scripted screenshots (fake downloader, stand-in browser). Left: real mouse and keyboard run with the visual-testing skill (AutoMonkey MCP, not available in the UI8 session) on the real app: the real YouTube page, a real 45-video playlist, real yt-dlp downloads with video+audio merge, thumbnails from i.ytimg.com, window drag-resize and splitter drag, Dark/Light with two accents, restart with a saved queue. Check no text is clipped and the progress text matches yt-dlp. Test temp folders under D:\\ClaudeTemp\\youtube-downloader.",
-      "done": null
+      "details": "Continues youtube-downloader-UI8. UI8 tested the flow with pytest-qt and scripted screenshots (fake downloader, stand-in browser). Left: real mouse and keyboard run with the visual-testing skill (AutoMonkey MCP, not available in the UI8 session) on the real app: the real YouTube page, a real 45-video playlist, real yt-dlp downloads with video+audio merge, thumbnails from i.ytimg.com, window drag-resize and splitter drag, Dark/Light with two accents, restart with a saved queue. Check no text is clipped and the progress text matches yt-dlp. Test temp folders under D:\\ClaudeTemp\\youtube-downloader. Done 12.12.2026: run on the new app ytd, not the old PySide6 UI this text describes (user: only test the new one; so no splitter or accent colours). Real mouse and keyboard (AutoMonkey) on a release build: 50-video playlist with 3 unavailable, downloads with video+audio merge, pause/cancel/reorder/pause queue, restart with a saved queue, window drag-resize down to the minimum, Browse on a real YouTube playlist video and Grab playlist, dark and light. Fixed and re-checked on screen: queue titles cut at the minimum size (buttons now wrap under), Expert and Browse headers squeezed into one-word columns, \"X of Y\" size contradicting the percent (sizes of all streams from the plan), dangling \"·\" without a speed, private/deleted playlist entries shown as a bare id and preselected, dragging selected the whole interface, title bar dark in the light theme. npm test 23/23, svelte-check 0 errors.",
+      "done": "2026-12-12T13:55:00"
     },
     {
       "id": "youtube-downloader-N1",

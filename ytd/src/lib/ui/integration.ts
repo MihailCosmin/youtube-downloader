@@ -45,6 +45,8 @@ export function applyTheme() {
   const t = app.settings.theme;
   const light = t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  // the title bar follows too (null = as the system)
+  void guard(() => getCurrentWindow().setTheme(t === 'system' ? null : light ? 'light' : 'dark'));
 }
 
 let trayLang = '';

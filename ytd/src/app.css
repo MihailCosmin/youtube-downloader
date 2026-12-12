@@ -11,7 +11,9 @@
 }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--fg); overflow: hidden; }
+/* a desktop app: dragging does not select the interface, only text worth copying */
+body { background: var(--bg); color: var(--fg); overflow: hidden; user-select: none; }
+input, textarea, .bad, .selectable { user-select: text; }
 button, input, select, textarea { font: inherit; color: inherit; }
 input[type="text"], input[type="number"], input[type="search"], select, textarea {
   background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0;

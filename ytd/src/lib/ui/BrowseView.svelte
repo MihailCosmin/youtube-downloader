@@ -75,7 +75,7 @@
   </div>
 
   <div class="panel row actions">
-    <div class="grow info">
+    <div class="info">
       <div class="dim small">{ui.toast || caption}</div>
       <div class="ellipsis" title={page.title}><b>{page.title || tr('br.hint')}</b></div>
     </div>
@@ -94,7 +94,7 @@
   .browse { display: flex; flex-direction: column; gap: 8px; height: 100%; }
   .browse > .row, .actions { flex: none; }
   .icon { width: 34px; padding-left: 0; padding-right: 0; }
-  .info { min-width: 0; }
+  .info { flex: 1 1 260px; min-width: 0; }
   .small { font-size: 12px; }
   .actions select { max-width: 200px; }
   /* the browser webview covers this box */

@@ -50,7 +50,7 @@
       <option value="">{tr('x.every')}</option>
       {#each own as p (p.id)}<option value={p.id}>{tr('x.presetScope', { name: presetLabel(p.name) })}</option>{/each}
     </select>
-    <span class="grow dim">{tr('x.oneOnly')}</span>
+    <span class="hint dim">{tr('x.oneOnly')}</span>
     <button onclick={() => guard(importFile)}>{tr('x.import')}</button>
     <button onclick={() => guard(exportFile)}>{tr('x.export')}</button>
   </div>
@@ -62,3 +62,7 @@
     <button onclick={() => guard(copyCommand)}>{tr('x.copy')}</button>
   </div>
 </div>
+
+<style>
+  .hint { flex: 1 1 260px; }
+</style>

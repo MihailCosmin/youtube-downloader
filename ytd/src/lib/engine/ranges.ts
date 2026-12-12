@@ -17,7 +17,7 @@ export function selectByQuery(entries: ProbeEntry[], query: string, downloaded: 
     const lower = t.toLowerCase();
     let m: RegExpMatchArray | null;
     if (lower === 'all' || lower === word('pl.allWord')) entries.forEach(e => out.add(e.index));
-    else if (lower === 'new' || lower === 'not downloaded' || lower === word('pl.new')) entries.filter(e => !downloaded.has(e.id)).forEach(e => out.add(e.index));
+    else if (lower === 'new' || lower === 'not downloaded' || lower === word('pl.new')) entries.filter(e => !downloaded.has(e.id) && !e.unavailable).forEach(e => out.add(e.index));
     else if ((m = t.match(/^(\d+)$/))) out.add(Number(m[1]));
     else if ((m = t.match(/^(\d*)\s*-\s*(\d*)$/)) && (m[1] || m[2])) {
       const a = m[1] ? Number(m[1]) : 1, b = m[2] ? Number(m[2]) : max;

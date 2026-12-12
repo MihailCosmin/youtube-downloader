@@ -35,7 +35,12 @@ export class ProgressParser {
     if (line.startsWith(M.plan)) {
       try {
         const v = JSON.parse(line.slice(M.plan.length));
-        this.plan = Array.isArray(v) ? v.map(String) : [];
+        this.plan = Array.isArray(v) ? v.map(f => String(f.format_id)) : [];
+        // the sizes are known before the first byte: the percent and the total cover every stream
+        for (const f of Array.isArray(v) ? v : []) {
+          const total = Number(f.filesize ?? f.filesize_approx) || null;
+          if (total) this.streams.set(String(f.format_id), { downloaded: 0, total, done: false });
+        }
       } catch { this.plan = []; }
       return null;
     }
@@ -88,16 +93,17 @@ export class ProgressParser {
 
     const order = ids.indexOf(id);
     const stage = ids.length > 1 ? `Downloading ${Math.max(order, 0) + 1}/${ids.length}` : 'Downloading';
-    let downloadedAll = 0, totalAll = 0;
+    let downloadedAll = 0, totalAll = 0, complete = true;
     for (const i of ids) {
       const st = this.streams.get(i);
       downloadedAll += st?.downloaded ?? 0;
       if (st?.total != null && st.total > 1000) totalAll += st.total;
+      else complete = false;   // a sum without one stream would contradict the percent
     }
     return {
       status: 'downloading', stage, percent,
       speed: num(speed), eta: num(eta),
-      downloaded: downloadedAll, total: totalAll ? totalAll : null
+      downloaded: downloadedAll, total: complete && totalAll ? totalAll : null
     };
   }
 }

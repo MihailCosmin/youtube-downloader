@@ -7,6 +7,8 @@
   const jobs = $derived((ui.rev, app.queue.jobs.map(j => ({ ...j }))));
   const paused = $derived((ui.rev, app.queue.paused));
   const running = $derived(jobs.filter(j => j.status === 'downloading' || j.status === 'processing'));
+  // the parts that are known, separated: no dangling "·" while the speed is still unknown
+  const dots = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ');
   let logOf = $state('');
   const log = $derived((ui.rev, (app.queue.logs.get(logOf) ?? []).join('\n')));
 </script>
@@ -21,21 +23,23 @@
     <button disabled={!jobs.some(j => j.status === 'failed')} onclick={() => app.queue.retryFailed()}>{tr('q.retryFailed')}</button>
     <button disabled={!jobs.some(j => j.status === 'done' || j.status === 'canceled')} onclick={() => app.queue.clearFinished()}>{tr('q.clearFinished')}</button>
     <span class="grow"></span>
-    <span class="dim">{tr('q.summary', { running: running.length, waiting: jobs.filter(j => j.status === 'queued').length })} · {formatSpeed(running.reduce((n, j) => n + (j.speed ?? 0), 0) || null)}</span>
+    <span class="dim">{dots(tr('q.summary', { running: running.length, waiting: jobs.filter(j => j.status === 'queued').length }), formatSpeed(running.reduce((n, j) => n + (j.speed ?? 0), 0) || null))}</span>
   </div>
 
   <div class="grow scroll">
     {#each jobs as j (j.id)}
       <div class="job panel">
         {#if j.thumbnail}<img class="thumb" src={j.thumbnail} alt="" loading="lazy" />{:else}<div class="thumb"></div>{/if}
-        <div class="grow">
+        <div class="info">
           <div class="ellipsis" title={j.url}>{j.title}</div>
           <progress max="100" value={j.percent} class:done={j.status === 'done'}></progress>
-          <div class="dim line ellipsis" title={j.error}>
+          <div class="dim line ellipsis selectable" title={j.error}>
             <span class:bad={j.status === 'failed'} class:ok={j.status === 'done'}>
               {j.status === 'downloading' || j.status === 'processing' ? (void ui.lang, stageText(j.stage)) : tr(`status.${j.status}`)}
             </span>
-            {#if j.status === 'downloading'}· {j.percent.toFixed(1)} % · {formatBytes(j.downloaded)}{j.total ? ` ${tr('q.of', { total: formatBytes(j.total) })}` : ''} · {formatSpeed(j.speed)}{j.eta != null ? ` · ${tr('q.left', { time: formatEta(j.eta) })}` : ''}{/if}
+            {#if j.status === 'downloading'}· {dots(`${j.percent.toFixed(1)} %`,
+              j.downloaded > 0 && `${formatBytes(j.downloaded)}${j.total ? ` ${tr('q.of', { total: formatBytes(j.total) })}` : ''}`,
+              formatSpeed(j.speed), j.eta != null && tr('q.left', { time: formatEta(j.eta) }))}{/if}
             {#if j.status === 'done' && j.stage}· {(void ui.lang, stageText(j.stage))}{/if}
             {#if j.error}· {j.error}{/if}
             · {(void ui.lang, presetLabel(j.presetName))}
@@ -65,12 +69,14 @@
 </div>
 
 <style>
-  .job { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; padding: 8px 10px; content-visibility: auto; contain-intrinsic-size: auto 74px; }
+  .job { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; padding: 8px 10px; content-visibility: auto; contain-intrinsic-size: auto 74px; }
   progress { width: 100%; height: 6px; appearance: none; border: 0; background: var(--panel2); border-radius: 3px; overflow: hidden; display: block; margin: 4px 0; }
   progress::-webkit-progress-bar { background: var(--panel2); }
   progress::-webkit-progress-value { background: var(--accent); }
   progress.done::-webkit-progress-value { background: var(--ok); }
   .line { font-size: 12px; }
-  .actions { display: flex; gap: 4px; flex: none; }
+  /* in a narrow window the buttons move under the row instead of squeezing the title */
+  .info { flex: 1 1 300px; min-width: 0; }
+  .actions { display: flex; gap: 4px; flex: none; margin-left: auto; }
   .log { margin-bottom: 8px; max-height: 260px; }
 </style>

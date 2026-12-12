@@ -44,7 +44,7 @@
       const r = await app.probe(url);
       if (mine !== serial) return;
       result = r;
-      selected = new Set(r.entries.map(e => e.index));
+      selected = new Set(r.entries.filter(e => !e.unavailable).map(e => e.index));
     } catch (e) {
       if (mine === serial) error = e instanceof Error ? e.message : String(e);
     } finally {

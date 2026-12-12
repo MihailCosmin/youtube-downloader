@@ -33,7 +33,9 @@ export function parseProbe(json: any, url: string): ProbeResult {
       // feed items (RSS, podcasts) have no id: the link stands for it, or all look "already seen"
       id: str(e.id) || str(e.url) || str(e.webpage_url), url: str(e.url) || str(e.webpage_url), title: str(e.title) || str(e.id),
       duration: numOrNull(e.duration), thumbnail: bestThumb(e),
-      uploader: str(e.uploader) || str(e.channel), index: i + 1
+      uploader: str(e.uploader) || str(e.channel), index: i + 1,
+      // YouTube lists them without a title (or as "[Private video]") and without a duration
+      unavailable: e.ie_key === 'Youtube' && e.duration == null && /^(\[(Private|Deleted) video\])?$/.test(str(e.title))
     }));
     return {
       kind: 'playlist', url, id: str(json.id), title: str(json.title) || 'Playlist',
