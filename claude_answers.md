@@ -1,3 +1,24 @@
+-------------------- 12.12.2026 17:52 start -----------------------------
+No symbols are published for this Mesa build, so the A/B run has to decide it. I'm waiting for it to finish.
+
+Background process running, do not send next task
+-------------------- 12.12.2026 17:52 end -------------------------------
+
+-------------------- 12.12.2026 14:58 start -----------------------------
+I changed no code: the white strip is part of YouTube's own page, not an AppImage fault. The note is in `youtube-downloader-N13` (done), committed and pushed.
+
+Tested in WSL Ubuntu 22.04:
+- **YouTube:** the strip appears beside the cookie consent dialog in both the AppImage and the plain binary (the `.deb` build), identically.
+- **Local tall page:** the AppImage shows the same thin overlay scrollbar as the plain binary.
+- **Original report:** the helper's "AppImage Browse" screenshot shows a locked Workbench screen, not the app.
+
+I did not test on a real Ubuntu 24.04 GNOME desktop. If you see the strip there with the AppImage on pages other than the YouTube cookie dialog, send me a screenshot and I'll reopen the task.
+
+C: went from 61 GB to 48 GB free during the session; I did not check what used the space.
+
+No background process, next task can be sent
+-------------------- 12.12.2026 14:58 end -------------------------------
+
 -------------------- 12.12.2026 14:31 start -----------------------------
 The AppImage rebuild with the fix is still running in WSL. When it finishes I'll check the Browse tab without the environment override, then add the Done note, commit and push.
 
