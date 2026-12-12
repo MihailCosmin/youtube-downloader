@@ -1,3 +1,32 @@
+-------------------- 12.12.2026 18:09 start -----------------------------
+The "double free" line is not a ytd bug. It comes from the Direct3D 12 graphics driver (Mesa) that Linux programs use inside WSL, so normal Linux machines don't have it. I made no code change.
+
+**Cause:** I reproduced the crash in WSL Ubuntu 22.04 and captured its stack.
+- The process that aborts is WebKit's page process, and ytd's code is not loaded in it.
+- It happens while that process is shutting down and freeing its graphics context, so the page is already gone. That is why the app kept running.
+
+**Test runs** (Browse on YouTube, another site, YouTube, another site, quit):
+
+| Graphics driver | Runs | Crashes |
+|---|---|---|
+| Direct3D 12 (WSL default) | 11 | 3 |
+| Software rendering | 11 | 0 |
+| Software rendering, strict heap checks (`MALLOC_CHECK_=3`) | 4 | 0 |
+
+I also read the memory handling in `netfilter_linux.rs`, and its references are balanced.
+
+**Not confirmed:**
+- The crash did not appear in a bare WebKit window without ytd (20 page changes per driver), so the evidence is the stack and the driver comparison.
+- I did not run valgrind.
+- Debug symbols for this Mesa version are not published, so I can't name the exact function.
+
+`ytd/README.md` now explains the message and how to avoid it when testing in WSL: `GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1`. The task note is written, and everything is committed and pushed, including the leftover `claude_answers.md` changes.
+
+I deleted the 12.9 GB of crash dumps my tests left on C:, which now has 60 GB free. I installed a few test tools in the Ubuntu-22.04 WSL (valgrind, gdb, Xvfb, openbox, mesa-utils and debug and WebKit packages), and they are still there. Two older Python crash dumps (65 MB, 12 December 01:47) remain in `C:\Users\munte\AppData\Local\Temp\wsl-crashes`; they are not from this task.
+
+No background process, next task can be sent
+-------------------- 12.12.2026 18:09 end -------------------------------
+
 -------------------- 12.12.2026 17:52 start -----------------------------
 No symbols are published for this Mesa build, so the A/B run has to decide it. I'm waiting for it to finish.
 
