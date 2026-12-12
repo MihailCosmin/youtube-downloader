@@ -1,3 +1,29 @@
+-------------------- 12.12.2026 14:31 start -----------------------------
+The AppImage rebuild with the fix is still running in WSL. When it finishes I'll check the Browse tab without the environment override, then add the Done note, commit and push.
+
+Background process running, do not send next task
+-------------------- 12.12.2026 14:31 end -------------------------------
+
+-------------------- 12.12.2026 14:09 start -----------------------------
+The Expert tab now opens without waiting for yt-dlp after the first run, but I could not find what caused the 60 s on Linux. It was not yt-dlp unpacking itself: on the `ubuntu` machine `yt-dlp --help` takes 0.8 s.
+
+**Fix:** the app saves the option list to disk, reads it in the background at start, and reads it again when yt-dlp changes. Tests (24/24), `svelte-check` and clippy pass, and a debug build on Windows saved the list 14 s after start. I did not check the Expert tab on screen. It is committed and pushed.
+
+**`yt-dlp --help` timings:**
+
+| Where | One-file (bundled now) | Unpacked build |
+|---|---|---|
+| Windows (this PC) | 5-10 s | 1.7-3 s |
+| Ubuntu 24.04 in WSL | 2.1-2.4 s | not measured |
+| `ubuntu` machine | 0.8 s | not measured |
+
+So on Windows every link check and every download starts about 5 s late.
+
+**Shall I ship the unpacked yt-dlp on Windows?** yt-dlp can't update that build itself, so the app's "Update yt-dlp" button would have to download and replace it. I recommend doing it.
+
+No background process, next task can be sent
+-------------------- 12.12.2026 14:09 end -------------------------------
+
 -------------------- 12.12.2026 13:55 start -----------------------------
 I tested the new app, `ytd`, with the real mouse and keyboard, fixed seven problems it showed, and pushed the fixes (commit `1b1b40a`). I started on the old app by mistake because the task text described it; I've saved a note so that doesn't happen again.
 

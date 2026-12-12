@@ -328,13 +328,13 @@
     {
       "id": "youtube-downloader-N13",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "sonnet",
       "effort": "low",
       "short": "ytd Linux: white scrollbar strip in the Browse tab when started from the AppImage",
-      "details": "Found in youtube-downloader-N7 (helper Hjdbtfc, Ubuntu 24.04): the AppImage shows a white scrollbar strip at the edge of the Browse webview; the .deb does not. Probably the AppImage's bundled GTK theme (linuxdeploy-plugin-gtk). Reproduce with the AppImage, then try GTK_THEME / bundling Adwaita dark, or WebKit overlay scrollbars.",
-      "done": null
+      "details": "Found in youtube-downloader-N7 (helper Hjdbtfc, Ubuntu 24.04): the AppImage shows a white scrollbar strip at the edge of the Browse webview; the .deb does not. Probably the AppImage's bundled GTK theme (linuxdeploy-plugin-gtk). Reproduce with the AppImage, then try GTK_THEME / bundling Adwaita dark, or WebKit overlay scrollbars. Done 12.12.2026: no code change, not reproducible as an AppImage bug. Tried in WSL Ubuntu 22.04 (WSLg, X11): on a local tall page the AppImage draws the same thin overlay scrollbar as the plain binary (the .deb build); the white strip on YouTube appears beside its cookie consent dialog in both, identically, so it is the page itself. GTK_OVERLAY_SCROLLING=1 and the Adwaita theme variant are not needed. The helper screenshot shot-appimage-browse.png (Hjdbtfc) shows a locked screen, not the app.",
+      "done": "2026-12-12T14:16:01"
     },
     {
       "id": "youtube-downloader-N14",
