@@ -1,3 +1,13 @@
+-------------------- 12.12.2026 21:00 start -----------------------------
+The build of all installers is running in the background (about 25 minutes, based on yesterday's dry run). When it finishes it publishes them as `ytd-v0.2.0` on GitHub, marked as the latest release in place of `v0.0.3`; nothing is uploaded yet.
+
+Before starting: 24/24 tests passed and svelte-check found 0 errors.
+-------------------- 12.12.2026 21:00 end -------------------------------
+
+-------------------- 12.12.2026 20:42 start -----------------------------
+No, nothing new is on GitHub releases; I'm writing up the details now.
+-------------------- 12.12.2026 20:42 end -------------------------------
+
 -------------------- 12.12.2026 18:09 start -----------------------------
 The "double free" line is not a ytd bug. It comes from the Direct3D 12 graphics driver (Mesa) that Linux programs use inside WSL, so normal Linux machines don't have it. I made no code change.
 
