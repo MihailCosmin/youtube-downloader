@@ -1,3 +1,27 @@
+-------------------- 12.12.2026 13:55 start -----------------------------
+I tested the new app, `ytd`, with the real mouse and keyboard, fixed seven problems it showed, and pushed the fixes (commit `1b1b40a`). I started on the old app by mistake because the task text described it; I've saved a note so that doesn't happen again.
+
+**Worked:** a real 50-video playlist, downloads with video and audio merged, pause, cancel, reorder, restart with a saved queue, Browse with "Grab playlist" (no ads), and the dark and light themes.
+
+**Fixed and re-checked on screen:**
+
+| Problem | Now |
+|---|---|
+| Queue titles cut to about 14 characters in a small window | Buttons move under the row |
+| Expert and Browse headers collapsed into one-word columns | Wrap normally |
+| Size text contradicted the percent ("5.9 of 6.9 MB" at 42.5 %) | Total includes both video and audio from the start |
+| Stray "·" while the speed was unknown | Gone |
+| Private or deleted videos shown as a bare ID and preselected | Labelled and unselected |
+| Dragging the mouse selected the whole interface | No selection |
+| Title bar stayed dark in the light theme | Follows the theme |
+
+The 23 tests pass and `svelte-check` reports no errors. Your `ytd` settings, queue and history are restored, and the test downloads are deleted.
+
+The `ytd` installed on your PC is older than these fixes. Shall I build the installer and reinstall it?
+
+No background process, next task can be sent
+-------------------- 12.12.2026 13:55 end -------------------------------
+
 -------------------- 12.12.2026 13:23 start -----------------------------
 The run with real mouse and keyboard is done. I've fixed the defects it found and I'm rebuilding `ytd` so I can check the fixes on screen before committing.
 
