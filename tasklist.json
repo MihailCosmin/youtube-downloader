@@ -339,13 +339,13 @@
     {
       "id": "youtube-downloader-N14",
       "section": "validation",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "opus",
       "effort": "medium",
       "short": "ytd Linux: 'double free or corruption (out)' seen once in the app's stderr",
       "details": "Found in youtube-downloader-N7 (12.12.2026, WSL Ubuntu 22.04 build with debug prints): one 'double free or corruption (out)' line in the stderr of ytd, right after the first generic-hiding answer on YouTube (eval of __ytdCosmetic.generic(false)); the app kept running and it did not come back in the next run. Likely a WebKitWebProcess (its stderr is shared). Run the Linux build under valgrind or with MALLOC_CHECK_=3 several times through Browse on YouTube; check netfilter_linux.rs refcounts (Job drop: g_object_unref of store and view, g_bytes_unref) and the eval from the script message handler.",
-      "done": null
+      "done": "2026-12-12T14:59:04"
     }
   ]
 }
