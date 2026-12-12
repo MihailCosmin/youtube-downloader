@@ -47,6 +47,9 @@ The app updates itself from the latest GitHub release: at start and once a day i
    libssl-dev libxdo-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev`.
    `bash scripts/build-linux.sh --check` says what is missing. On a Linux machine, `npm run release`
    builds the Linux packages only.
+   Running the app in WSL can print `double free or corruption` when a page or the app closes: that is
+   Mesa's D3D12 driver (WSL only) in a WebKit process that is ending, not ytd. Test with
+   `GALLIUM_DRIVER=llvmpipe LIBGL_ALWAYS_SOFTWARE=1` to avoid it.
 
 Keep a copy of `~/.tauri/ytd.key` somewhere safe and never commit it: installed apps only accept
 updates signed with it. Another release marked "latest" in this repository (for the old Python app)
