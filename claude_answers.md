@@ -1,3 +1,70 @@
+-------------------- 12.12.2026 13:23 start -----------------------------
+The run with real mouse and keyboard is done. I've fixed the defects it found and I'm rebuilding `ytd` so I can check the fixes on screen before committing.
+
+**Worked:**
+- 50-video playlist (3 unavailable)
+- real downloads with video and audio merge
+- pause, cancel, reorder and pause-queue
+- restart with a saved queue
+- Browse on a real YouTube playlist (no ads) and "Grab playlist"
+- light theme
+
+**Fixed, not yet checked on screen:**
+- Queue titles cut to about 14 characters in a small window.
+- The Expert and Browse headers collapsing into one-word columns.
+- The "X of Y" size contradicting the percent.
+- Stray "·" separators while the speed is unknown.
+- Private or deleted videos shown as a bare ID and preselected.
+- Dragging the mouse selecting the whole interface.
+- The title bar staying dark in the light theme.
+
+Background process running, do not send next task
+-------------------- 12.12.2026 13:23 end -------------------------------
+
+-------------------- 12.12.2026 13:10 start -----------------------------
+I stopped the old PySide6 app, and from here I'm testing only `ytd`. The task text described the old UI, which is why I started there.
+
+A release build of `ytd` from the current commit is compiling, because both existing builds are out of date. When it finishes I'll run it on your idle monitor with a real 50-video playlist (3 entries unavailable) and test:
+- downloads and merges
+- the queue
+- window resizing
+- dark and light theme
+- restart with a saved queue
+- the Browse tab
+
+I'll be using the mouse and keyboard then; push the mouse into a screen corner to stop it. Your `ytd` settings are backed up to `D:\ClaudeData\youtube-downloader\n2\ytd-state-backup` and I'll restore them afterwards.
+
+Background process running, do not send next task
+-------------------- 12.12.2026 13:10 end -------------------------------
+
+-------------------- 12.12.2026 00:28 start -----------------------------
+N7 is done: the Linux packages build, install and run on Ubuntu, and Browse blocks ads there. The only thing not checked is the in-app updater on Linux, because no `ytd` release is published yet. Everything is pushed (commit `2e91af2`).
+
+**What the Ubuntu 24.04 machine confirmed** (helper request `Hjdbtfc`):
+- The 24.04 `.deb` installs with `sudo apt install`, and the bundled yt-dlp 2026.12.06, deno 2.9.9 and ffmpeg 8.0.1 run.
+- The app starts. The visual check with AutoMonkey of all 8 screens (Download, Browse, Queue, History, Subscriptions, Presets, Expert, Settings) found no layout problems.
+- A YouTube video played with no ad. The compiled ad-block rules are in `adblock/webkit` and load again on restart without compiling, with no `ad blocking:` errors.
+- A test download finished in 19 s.
+- The 22.04 `.deb` and the AppImage also start.
+
+**The "ad boxes still visible" failure was a wrong test page, not a bug.** uBO's lists turn off generic hiding for local addresses like 127.0.0.1. I reproduced it in WSL: with the same page under a normal hostname, `#ad_unit` is hidden. `.adsbygoogle` stays visible because the lists have no generic hiding rule for that class.
+
+**A real bug found and fixed:** on systems with no Downloads folder (WSL, minimal installs), the app hung at "Starting..." forever. `files.rs` now falls back to `~/Downloads`, and `app.ts` starts even without a folder. Clippy is clean, vitest 22/22 passes and svelte-check reports 0 errors. A release build with the fix starts normally in WSL. The packages the helper tested were built before this fix; `npm run release` rebuilds them with it.
+
+**New tasks from the test:**
+- **N12:** the Expert tab on Linux shows "Reading the options of yt-dlp..." for about 60 s.
+- **N13:** a white scrollbar strip appears in Browse when the app runs from the AppImage.
+- **N14:** one `double free or corruption` line appeared once in the Linux app's output. It didn't come back on the next run, and the app kept running; this needs investigating.
+
+Shall I do N12–N14 now?
+
+Cleanup: the test processes are stopped, the 250 MB of package files are off the scratchpad, and the WSL screenshots are deleted. The three WSL build machines on `D:\WSL` stay for future releases. C: has 59 GB free.
+
+**Decision still open:** shall I publish `ytd-v0.2.0` now with `npm run release`? It would upload the Windows installer, the three Ubuntu `.deb`s, the `.rpm`, the AppImage and `latest.json`, and mark it as the latest release, replacing the old Python app's `v0.0.3` as "Latest".
+
+No background process, next task can be sent
+-------------------- 12.12.2026 00:28 end -------------------------------
+
 -------------------- 11.12.2026 21:20 start -----------------------------
 The 24.04 package installs and starts on the ubuntu machine, but most of the test hasn't run yet. The helper stopped after step 2 to ask for an OK. I've told it to go on with everything that's left without asking again.
 
