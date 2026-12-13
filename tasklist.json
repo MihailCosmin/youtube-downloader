@@ -350,13 +350,13 @@
     {
       "id": "youtube-downloader-N15",
       "section": "rework",
-      "status": "todo",
+      "status": "done",
       "group": "",
       "model": "sonnet",
       "effort": "high",
       "short": "Repo cleanup: drop old UI, app at root, rename to Youtube Downloader, README, release",
-      "details": "User request 13.12.2026: remove the old PySide6 app, move ytd/ to the repository root, name installers and programs Youtube Downloader, new screenshots and README, visibility and professionalism, a script that builds and publishes the installers to GitHub releases.",
-      "done": null
+      "details": "User request 13.12.2026: remove the old PySide6 app, move ytd/ to the repository root, name installers and programs Youtube Downloader, new screenshots and README, visibility and professionalism, a script that builds and publishes the installers to GitHub releases. Done 13.12.2026: src/, tests/, the Python build files and old demos removed, the Tauri app is at the root; productName Youtube Downloader, version 0.3.0, installer hook replaces an installed ytd; README, docs, CHANGELOG, CONTRIBUTING, issue templates, five new screenshots, GitHub description and topics; release.bat / scripts/release.mjs build, sign and publish. Verified: npm test 24/24, svelte-check clean, cargo test 13/13, dry run built the Windows installer and five Linux packages, upgrade of the installed ytd 0.2.0 kept the data, AppImage starts on Ubuntu 22.04. 0.3.0 not published: waits for the user go. Linux deb/rpm upgrade from ytd not tested.",
+      "done": "2026-12-13T12:31:20"
     }
   ]
 }
