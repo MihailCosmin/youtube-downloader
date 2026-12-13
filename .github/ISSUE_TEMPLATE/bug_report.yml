@@ -1,0 +1,22 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: input
+    attributes:
+      label: System and app version
+      placeholder: Windows 11, 0.3.0
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Link that fails (if you can share it)
+  - type: textarea
+    attributes:
+      label: Log of the job (Queue, Log)
+      render: text

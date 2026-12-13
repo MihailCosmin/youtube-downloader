@@ -1,9 +1,9 @@
 @echo off
-rem Builds the NEW app (ytd/, Tauri + Svelte) and its Windows installer.
-rem (build_exe.bat builds the old PySide6 app in src/.)
-rem Needs Node 22 and Rust. Result: ytd\src-tauri\target\release\bundle\nsis\ytd_<version>_x64-setup.exe
+rem Builds the app and its Windows installer. To publish a release run release.bat.
+rem Needs Node 22 and Rust.
+rem Result: src-tauri\target\release\bundle\nsis\Youtube Downloader_<version>_x64-setup.exe
 setlocal
-cd /d "%~dp0ytd"
+cd /d "%~dp0"
 
 rem Rust installed on D (rustup with CARGO_HOME/RUSTUP_HOME there) when it is not on PATH
 where cargo >nul 2>nul || if exist "D:\ClaudeData\rust\cargo\bin\cargo.exe" (
@@ -26,7 +26,7 @@ call npm run tauri build -- --bundles nsis || goto :fail
 echo.
 echo Installer:
 dir /b "src-tauri\target\release\bundle\nsis\*-setup.exe"
-echo in %~dp0ytd\src-tauri\target\release\bundle\nsis
+echo in %~dp0src-tauri\target\release\bundle\nsis
 exit /b 0
 
 :fail

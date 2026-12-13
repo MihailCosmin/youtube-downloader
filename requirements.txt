@@ -1,7 +1,0 @@
-PySide6
-yt-dlp[default]
-PyInstaller
-cx_Freeze
-pyperclip
-regex
-adblockparser

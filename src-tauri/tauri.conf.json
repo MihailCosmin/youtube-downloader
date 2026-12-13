@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Youtube Downloader",
+  "version": "../package.json",
+  "identifier": "ro.micomu.ytd",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Youtube Downloader",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 780,
+        "minHeight": 520,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' https: http: data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "plugins": {
+    "deep-link": { "desktop": { "schemes": ["ytdl"] } },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY4NEYyRDRGOTMzMjVGRkEKUldUNlh6S1RUeTFQYUpDd1gyZ2pyc2ZPMXZISHlSbDBvUy9OQmN0WFU3SjRMRTBDbUFwU1M1aDgK",
+      "endpoints": ["https://github.com/MihailCosmin/youtube-downloader/releases/latest/download/latest.json"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb", "rpm", "appimage"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "resources": ["binaries/*"],
+    "linux": {
+      "deb": { "depends": ["ffmpeg", "libayatana-appindicator3-1"], "conflicts": ["ytd"], "replaces": ["ytd"] },
+      "rpm": { "depends": ["/usr/bin/ffmpeg", "libayatana-appindicator-gtk3"], "obsoletes": ["ytd"] }
+    },
+    "windows": { "nsis": { "installMode": "currentUser", "installerHooks": "installer-hooks.nsh" } }
+  }
+}
