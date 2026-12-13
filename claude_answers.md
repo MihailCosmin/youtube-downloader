@@ -1,3 +1,19 @@
+-------------------- 12.12.2026 21:55 start -----------------------------
+Published: [ytd-v0.2.0](https://github.com/MihailCosmin/youtube-downloader/releases/tag/ytd-v0.2.0) is now the latest release, built from `5eb363a`.
+
+| System | File |
+|---|---|
+| Windows | `ytd_0.2.0_x64-setup.exe` |
+| Ubuntu 22.04 | `ytd_0.2.0_ubuntu22.04_amd64.deb` |
+| Ubuntu 24.04 | `ytd_0.2.0_ubuntu24.04_amd64.deb` |
+| Ubuntu 26.04 | `ytd_0.2.0_ubuntu26.04_amd64.deb` |
+| Other Linux | `ytd-0.2.0-1.x86_64.rpm`, `ytd_0.2.0_amd64.AppImage` |
+
+`latest.json`, which installed apps read to update themselves, is uploaded too and reports 0.2.0.
+
+I did not install or start these rebuilt packages. Tests passed before the build (24/24, svelte-check 0 errors), and an earlier 0.2.0 build was tried on Ubuntu 24.04.
+-------------------- 12.12.2026 21:55 end -------------------------------
+
 -------------------- 12.12.2026 21:00 start -----------------------------
 The build of all installers is running in the background (about 25 minutes, based on yesterday's dry run). When it finishes it publishes them as `ytd-v0.2.0` on GitHub, marked as the latest release in place of `v0.0.3`; nothing is uploaded yet.
 
